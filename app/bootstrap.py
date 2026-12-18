@@ -51,6 +51,14 @@ async def run() -> None:
             logger.info("Servizi predefiniti caricati o completati: %s", changed)
 
 
+async def main() -> None:
+    """Uso da riga di comando: esegue l'avvio e chiude le connessioni (il driver SQLite usa un thread)."""
+    try:
+        await run()
+    finally:
+        await database.engine.dispose()
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=get_settings().log_level, format="%(levelname)s %(name)s: %(message)s")
-    asyncio.run(run())
+    asyncio.run(main())

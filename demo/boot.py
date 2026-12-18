@@ -43,20 +43,8 @@ os.environ.update(
     }
 )
 
-# --- Export Excel non disponibile nella demo: openpyxl non viene caricato ---
 import sys  # noqa: E402
 import types  # noqa: E402
-
-
-def _no_excel(*args, **kwargs):
-    raise RuntimeError("Export Excel non disponibile nella demo")
-
-
-for _name in ("openpyxl", "openpyxl.styles", "openpyxl.utils"):
-    sys.modules[_name] = types.ModuleType(_name)
-sys.modules["openpyxl"].Workbook = _no_excel
-sys.modules["openpyxl.styles"].Font = _no_excel
-sys.modules["openpyxl.utils"].get_column_letter = _no_excel
 
 # --- Niente thread nel browser: le funzioni sincrone girano direttamente nel loop ---
 import anyio.to_thread  # noqa: E402
@@ -67,6 +55,165 @@ async def _run_sync(func, *args, abandon_on_cancel=False, cancellable=None, limi
 
 
 anyio.to_thread.run_sync = _run_sync
+
+
+# --- SQLAlchemy async senza greenlet -------------------------------------------------
+# Pyodide non ha greenlet. Il driver SQLite finto qui sotto completa ogni operazione senza
+# mai sospendersi, quindi SQLAlchemy può "attendere" le coroutine eseguendole fino in fondo.
+
+
+def _await_only(awaitable):
+    step = awaitable.__await__()
+    try:
+        step.send(None)
+    except StopIteration as done:
+        return done.value
+    raise RuntimeError("Operazione asincrona sospesa: non supportata nella demo")
+
+
+async def _greenlet_spawn(fn, *args, _require_await=False, **kwargs):
+    return fn(*args, **kwargs)
+
+
+class _NoLock:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _install_sqlalchemy_shim() -> None:
+    from sqlalchemy import util
+    from sqlalchemy.util import concurrency
+
+    shims = {
+        "await_only": _await_only,
+        "await_fallback": _await_only,
+        "greenlet_spawn": _greenlet_spawn,
+        "in_greenlet": lambda: True,
+        "AsyncAdaptedLock": lambda *a, **kw: _NoLock(),
+        "is_exit_exception": lambda e: not isinstance(e, Exception),
+    }
+    originals = {name: getattr(concurrency, name) for name in shims}
+    # Alcuni moduli di SQLAlchemy hanno già copiato le funzioni originali: si sostituiscono ovunque
+    for module_name, module in list(sys.modules.items()):
+        if module is None or not (module_name == "sqlalchemy" or module_name.startswith("sqlalchemy.")):
+            continue
+        for name, original in originals.items():
+            if getattr(module, name, None) is original:
+                setattr(module, name, shims[name])
+    concurrency.have_greenlet = True
+
+
+def _install_fake_aiosqlite() -> None:
+    """Modulo «aiosqlite» sopra sqlite3: stesse coroutine, ma eseguite subito, senza thread."""
+    module = types.ModuleType("aiosqlite")
+    for name in (
+        "DatabaseError",
+        "Error",
+        "IntegrityError",
+        "NotSupportedError",
+        "OperationalError",
+        "ProgrammingError",
+        "sqlite_version",
+        "sqlite_version_info",
+    ):
+        setattr(module, name, getattr(sqlite3, name))
+
+    class Cursor:
+        def __init__(self, cursor):
+            self._cursor = cursor
+
+        description = property(lambda self: self._cursor.description)
+        lastrowid = property(lambda self: self._cursor.lastrowid)
+        rowcount = property(lambda self: self._cursor.rowcount)
+
+        async def execute(self, sql, parameters=()):
+            self._cursor.execute(sql, parameters)
+            return self
+
+        async def executemany(self, sql, seq):
+            self._cursor.executemany(sql, seq)
+            return self
+
+        async def fetchone(self):
+            return self._cursor.fetchone()
+
+        async def fetchmany(self, size=None):
+            return self._cursor.fetchmany(size) if size else self._cursor.fetchmany()
+
+        async def fetchall(self):
+            return self._cursor.fetchall()
+
+        async def close(self):
+            self._cursor.close()
+
+    class _Queue:
+        """Le richieste che aiosqlite metterebbe in coda al suo thread vengono eseguite subito."""
+
+        def put_nowait(self, item):
+            future, function = item
+            try:
+                future.set_result(function())
+            except Exception as exc:  # noqa: BLE001 - l'errore torna a chi attende il future
+                future.set_exception(exc)
+
+    class Connection:
+        def __init__(self, database, **kwargs):
+            kwargs.pop("loop", None)
+            self._conn = sqlite3.connect(database, **kwargs)
+            self._tx = _Queue()
+            self._thread = types.SimpleNamespace(daemon=True)
+
+        def __await__(self):
+            return self
+            yield  # pragma: no cover - rende __await__ un generatore che termina subito
+
+        isolation_level = property(lambda self: self._conn.isolation_level)
+
+        async def cursor(self):
+            return Cursor(self._conn.cursor())
+
+        async def execute(self, sql, parameters=()):
+            return Cursor(self._conn.execute(sql, parameters))
+
+        async def commit(self):
+            self._conn.commit()
+
+        async def rollback(self):
+            self._conn.rollback()
+
+        async def close(self):
+            self._conn.close()
+
+        async def create_function(self, *args, **kwargs):
+            self._conn.create_function(*args, **kwargs)
+
+    module.Cursor = Cursor
+    module.Connection = Connection
+    module.connect = lambda database, **kwargs: Connection(database, **kwargs)
+    sys.modules["aiosqlite"] = module
+
+
+def _install_fake_smtp() -> None:
+    """aiosmtplib non serve: nella demo l'invio è sostituito da install_demo_integrations()."""
+    module = types.ModuleType("aiosmtplib")
+
+    class SMTPException(Exception):
+        pass
+
+    async def send(*args, **kwargs):
+        raise SMTPException("Invio disattivato nella demo")
+
+    module.SMTPException = SMTPException
+    module.send = send
+    sys.modules["aiosmtplib"] = module
+
+
+_install_sqlalchemy_shim()
+_install_fake_aiosqlite()
+_install_fake_smtp()
 
 
 def load_database(sql: str) -> None:
@@ -80,7 +227,6 @@ def load_database(sql: str) -> None:
         shift = (datetime.now() - datetime.fromisoformat(str(last)[:19])).days
         if shift > 0:
             con.execute("UPDATE app_logs SET timestamp = datetime(timestamp, ?)", (f"+{shift} days",))
-            con.execute("UPDATE magazzino_logs SET timestamp = datetime(timestamp, ?)", (f"+{shift} days",))
     con.commit()
     con.close()
 
@@ -212,23 +358,26 @@ DEMO_VMS = {
 
 def install_demo_integrations() -> None:
     from app.integrations import IntegrationError, acronis, mailer, nextcloud, opiquad, proxmox, sso
-    from app.routers import compose
 
-    sso.ServiceTokenProvider.get_token = lambda self: "demo-token"
+    async def service_token(db, client=None):
+        return "demo-token"
 
-    def search_customers(self, term, page=1):
+    sso.service_token = service_token
+
+    async def search_customers(self, term):
         term = (term or "").lower()
         return [c for c in DEMO_CUSTOMERS if term in c["ragione_sociale"].lower()]
 
-    def get_customer(self, customer_id):
+    async def get_customer(self, customer_id):
         return next((c for c in DEMO_CUSTOMERS if c["id"] == str(customer_id)), None)
 
     opiquad.OpiquadClient.search_customers = search_customers
     opiquad.OpiquadClient.get_customer = get_customer
 
-    acronis.AcronisClient._authenticate = lambda self: None
+    async def acronis_authenticate(self):
+        return None
 
-    def acronis_report(self, name):
+    async def acronis_report(self, name):
         customer = next((c for c in DEMO_CUSTOMERS if name.lower() in c["ragione_sociale"].lower()), None)
         if not customer:
             return None
@@ -237,13 +386,14 @@ def install_demo_integrations() -> None:
             {"key": "vms", "label": "Macchine virtuali", "used": seed % 5 + 2, "quota": 10},
             {"key": "servers", "label": "Server", "used": seed % 3 + 1, "quota": 5},
             {"key": "workstations", "label": "Workstation", "used": seed % 7 + 12, "quota": 25},
-            {"key": "mobiles", "label": "Dispositivi mobili", "used": 0, "quota": None},
+            {"key": "mobiles", "label": "Dispositivi mobili", "used": 0, "quota": 0},
         ]
         return {"tenant": customer["ragione_sociale"], "total": sum(r["used"] for r in rows), "workloads": rows}
 
+    acronis.AcronisClient.authenticate = acronis_authenticate
     acronis.AcronisClient.report = acronis_report
 
-    def proxmox_get(self, path):
+    async def proxmox_get(self, path):
         nodes = DEMO_VMS.get(self.cluster.key, {})
         parts = path.strip("/").split("/")
         if parts == ["nodes"]:
@@ -266,16 +416,19 @@ def install_demo_integrations() -> None:
         return None
 
     proxmox.ProxmoxClient._get = proxmox_get
-    nextcloud.NextcloudClient.upload_and_share = lambda self, files: "https://cloud.demo.invalid/s/esempio"
 
-    def no_send(mail, settings=None):
+    async def upload_and_share(files, *args, **kwargs):
+        return "https://cloud.demo.invalid/s/esempio"
+
+    nextcloud.upload_and_share = upload_and_share
+
+    async def no_send(mail, *args, **kwargs):
         raise IntegrationError(
             "Questa è una demo: l'email è pronta ma non viene inviata. "
             "Nell'app installata partirebbe da qui verso il destinatario."
         )
 
     mailer.send_mail = no_send
-    compose.send_mail = no_send
 
 
 # --------------------------------------------------------------------------------------
@@ -291,14 +444,14 @@ def start(sql: str) -> None:
     from app.main import create_app
 
     install_demo_integrations()
-    app = create_app()
+    app = create_app(seed_on_startup=False)
 
 
 def reset(sql: str) -> None:
     """Riporta il database ai dati di esempio iniziali."""
-    from app import db
+    from app.core import db
 
-    db.engine.dispose()
+    db.engine.sync_engine.dispose()
     load_database(sql)
 
 
