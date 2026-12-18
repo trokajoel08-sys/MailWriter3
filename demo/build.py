@@ -12,6 +12,7 @@ che servono all'app (PACKAGES e le loro dipendenze). I pacchetti puri che Pyodid
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import shutil
 from pathlib import Path
@@ -42,6 +43,11 @@ PACKAGES = ["fastapi", "sqlalchemy", "jinja2", "bcrypt", "pydantic", "httpx", "h
 PYODIDE_CORE = ["pyodide.js", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"]
 
 
+def write_base64(source: Path, out: Path) -> None:
+    """La pagina può servire solo alcuni tipi di file: .zip e .whl diventano testo base64 (.b64.txt)."""
+    (out / f"{source.name}.b64.txt").write_text(base64.b64encode(source.read_bytes()).decode("ascii"), "ascii")
+
+
 def copy_pyodide(dist: Path, out: Path) -> list[str]:
     """Copia il motore e le sole librerie necessarie, con un file di lock ridotto a quelle."""
     lock = json.loads((dist / "pyodide-lock.json").read_text(encoding="utf-8"))
@@ -57,9 +63,12 @@ def copy_pyodide(dist: Path, out: Path) -> list[str]:
         shutil.rmtree(out)
     out.mkdir(parents=True)
     for name in PYODIDE_CORE:
-        shutil.copyfile(dist / name, out / name)
+        if name.endswith(".zip"):
+            write_base64(dist / name, out)
+        else:
+            shutil.copyfile(dist / name, out / name)
     for name in wanted:
-        shutil.copyfile(dist / packages[name]["file_name"], out / packages[name]["file_name"])
+        write_base64(dist / packages[name]["file_name"], out)
     lock["packages"] = {name: packages[name] for name in sorted(wanted)}
     (out / "pyodide-lock.json").write_text(json.dumps(lock), encoding="utf-8")
     return sorted(wanted)
@@ -108,7 +117,7 @@ def main() -> None:
 
     out.mkdir(parents=True, exist_ok=True)
     (out / "bundle.json").write_text(json.dumps(bundle), encoding="utf-8")
-    shutil.copyfile(DEMO / "demo.sql", out / "demo.sql")
+    shutil.copyfile(DEMO / "demo.sql", out / "demo-data.txt")
     shutil.copyfile(DEMO / "index.html", out / "index.html")
     shutil.copyfile(DEMO / "shell.js", out / "shell.js")
     static = out / "static"

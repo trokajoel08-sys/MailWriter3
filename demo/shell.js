@@ -4,6 +4,18 @@
   // Motore e librerie sono file di questa pagina: nessun download da altri siti
   const PYODIDE_URL = new URL("pyodide/", location.href).href;
 
+  // .zip e .whl sono pubblicati come testo base64 (.b64.txt): qui tornano byte per Pyodide
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith(PYODIDE_URL) && /\.(zip|whl)$/.test(url.split("?")[0])) {
+      const text = await (await nativeFetch(url.split("?")[0] + ".b64.txt")).text();
+      const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(text) : Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+      return new Response(bytes, { status: 200, headers: { "content-type": "application/octet-stream" } });
+    }
+    return nativeFetch(input, init);
+  };
+
   // Il .wasm può arrivare senza il tipo "application/wasm": lo si compila dai byte, che funziona sempre
   WebAssembly.compileStreaming = async (source) => WebAssembly.compile(await (await source).arrayBuffer());
   WebAssembly.instantiateStreaming = async (source, imports) =>
@@ -147,7 +159,7 @@
       let confirmed = false;
 
       win.fetch = async (input, init = {}) => {
-        const url = typeof input === "string" ? input : input.url;
+        const url = input instanceof Request ? input.url : String(input);
         const headers = new Headers(init.headers || {});
         let bytes = null;
         if (init.body != null) {
@@ -235,7 +247,7 @@
       step("st-app", "run");
       const [bundle, seed] = await Promise.all([
         fetch("bundle.json").then((r) => r.json()),
-        fetch("demo.sql").then((r) => r.text()),
+        fetch("demo-data.txt").then((r) => r.text()),
       ]);
       const root = "/home/pyodide/mailwriter/";
       for (const [path, text] of Object.entries(bundle)) {
