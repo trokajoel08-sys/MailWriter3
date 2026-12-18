@@ -7,6 +7,7 @@
   <title>{% block title %}{% endblock %} · {{ settings.app_name }}</title>
   <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
   <script>try{if(localStorage.getItem("mw-theme")==="dark")document.documentElement.setAttribute("data-bs-theme","dark")}catch(e){}</script>
+  <link rel="stylesheet" href="/static/vendor/inter/inter.css">
   <link rel="stylesheet" href="/static/vendor/tabler/css/tabler.min.css">
   <link rel="stylesheet" href="/static/vendor/tabler-icons/tabler-icons.min.css">
   <link rel="stylesheet" href="/static/css/app.css">
@@ -114,7 +115,7 @@
       <div class="container-xl app-container">
         <div class="row g-2 align-items-center">
           <div class="col">
-            {% block pretitle %}{% if section_label(path) %}<div class="page-pretitle">{{ section_label(path) }}</div>{% endif %}{% endblock %}
+            {% block pretitle %}{% endblock %}
             <h1 class="page-title">{{ self.title() }}</h1>
             {% block subtitle %}{% endblock %}
           </div>
