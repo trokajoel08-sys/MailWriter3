@@ -16,19 +16,19 @@
         <div class="datagrid">
           <div class="datagrid-item">
             <div class="datagrid-title">Email inviate</div>
-            <div class="datagrid-content mw-figure m-0">{{ mail.sent_90d }}</div>
+            <div class="datagrid-content h3 m-0">{{ mail.sent_90d }}</div>
           </div>
           <div class="datagrid-item">
             <div class="datagrid-title">Invii falliti</div>
-            <div class="datagrid-content mw-figure m-0 {{ 'text-danger' if mail.failed_90d }}">{{ mail.failed_90d }}</div>
+            <div class="datagrid-content h3 m-0 {{ 'text-danger' if mail.failed_90d }}">{{ mail.failed_90d }}</div>
           </div>
           <div class="datagrid-item">
             <div class="datagrid-title">Anteprime generate</div>
-            <div class="datagrid-content mw-figure m-0">{{ mail.generated_90d }}</div>
+            <div class="datagrid-content h3 m-0">{{ mail.generated_90d }}</div>
           </div>
           <div class="datagrid-item">
             <div class="datagrid-title">Destinatari noti</div>
-            <div class="datagrid-content mw-figure m-0">{{ mail.recipients }}</div>
+            <div class="datagrid-content h3 m-0">{{ mail.recipients }}</div>
           </div>
         </div>
       </div>
@@ -46,9 +46,9 @@
   </div>
 </div>
 
-<div class="mw-auto-grid mb-4">
-  <div>
-    <div class="card h-100 mw-cq">
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
       <div class="card-header"><h2 class="card-title">Servizi più comunicati</h2></div>
       <div class="card-body">
         {% set top = mail.top_services[0][1] if mail.top_services else 1 %}
@@ -69,8 +69,8 @@
       </div>
     </div>
   </div>
-  <div>
-    <div class="card h-100 mw-cq">
+  <div class="col-lg-6">
+    <div class="card h-100">
       <div class="card-header"><h2 class="card-title">Destinatari più frequenti</h2></div>
       {% if mail.top_recipients %}
       <div class="table-responsive">
@@ -108,7 +108,7 @@
 
 <div class="row g-4 mb-4">
   <div class="col-lg-5">
-    <div class="card h-100 mw-cq">
+    <div class="card h-100">
       <div class="card-header">
         <h2 class="card-title">Giacenza per categoria</h2>
         <div class="card-actions small text-secondary">rosso ≤ {{ magazzino.thresholds.low }} · arancio ≤ {{ magazzino.thresholds.medium }}</div>
@@ -128,7 +128,7 @@
     </div>
   </div>
   <div class="col-lg-7">
-    <div class="card h-100 mw-cq">
+    <div class="card h-100">
       <div class="card-header"><h2 class="card-title">Giacenza per modello</h2></div>
       {% if magazzino.stock_by_model %}
       <div class="table-responsive" style="max-height: 22rem">
@@ -177,9 +177,9 @@
   </div>
 </div>
 
-<div class="mw-auto-grid">
-  <div>
-    <div class="card h-100 mw-cq">
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
       <div class="card-header"><h2 class="card-title">Noleggi in scadenza (30 giorni)</h2></div>
       {% if magazzino.expiring_rentals %}
       <div class="table-responsive">
@@ -200,8 +200,8 @@
       {% endif %}
     </div>
   </div>
-  <div>
-    <div class="card h-100 mw-cq">
+  <div class="col-lg-6">
+    <div class="card h-100">
       <div class="card-header"><h2 class="card-title">Garanzie in scadenza (30 giorni)</h2></div>
       {% if magazzino.expiring_warranties %}
       <div class="table-responsive">
