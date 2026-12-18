@@ -6,6 +6,8 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}{% endblock %} · {{ settings.app_name }}</title>
   <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <script>try{if(localStorage.getItem("mw-theme")==="dark")document.documentElement.setAttribute("data-bs-theme","dark")}catch(e){}</script>
+  <link rel="stylesheet" href="/static/vendor/inter/inter.css">
   <link rel="stylesheet" href="/static/vendor/tabler/css/tabler.min.css">
   <link rel="stylesheet" href="/static/vendor/tabler-icons/tabler-icons.min.css">
   <link rel="stylesheet" href="/static/css/app.css">
@@ -14,8 +16,9 @@
 <body>
 <div class="page">
   {% if user %}
-  {% macro nav_dropdown(item, align_end=false) %}
+  {% macro nav_dropdown(item, align_end=false, split_last=false) %}
     {% set open = item.is_active(path) %}
+    {% set children = item.visible_children(user) %}
     <li class="nav-item dropdown{{ ' active' if open }}">
       <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" data-bs-auto-close="outside"
          role="button" aria-expanded="false">
@@ -23,7 +26,8 @@
         <span class="nav-link-title">{{ item.label }}</span>
       </a>
       <div class="dropdown-menu{{ ' dropdown-menu-end' if align_end }}">
-        {% for child in item.visible_children(user) %}
+        {% for child in children %}
+          {% if split_last and loop.last and children | length > 1 %}<div class="dropdown-divider"></div>{% endif %}
           <a class="dropdown-item{{ ' active' if child.is_active(path) }}" href="{{ child.href }}"
              {% if child.is_active(path) %}aria-current="page"{% endif %}>
             <i class="ti {{ child.icon }} dropdown-item-icon"></i>{{ child.label }}
@@ -32,7 +36,7 @@
       </div>
     </li>
   {% endmacro %}
-  <header class="navbar navbar-expand-lg app-header d-print-none" data-bs-theme="dark">
+  <header class="navbar navbar-expand-lg app-header d-print-none">
     <div class="container-xl app-container">
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#main-menu"
               aria-controls="main-menu" aria-expanded="false" aria-label="Apri il menu">
@@ -43,24 +47,28 @@
         <span>MailWriter</span>
       </a>
 
-      <div class="navbar-nav flex-row order-lg-last align-items-center gap-1 app-header-tools">
-        {% if ADMIN_MENU.is_visible(user) %}
-        <ul class="navbar-nav app-admin-nav">{{ nav_dropdown(ADMIN_MENU, align_end=true) }}</ul>
-        {% endif %}
+      <div class="navbar-nav flex-row order-lg-last align-items-center app-header-tools">
         <div class="nav-item dropdown">
-          <a href="#" class="nav-link app-user-toggle" data-bs-toggle="dropdown" aria-label="Menu utente {{ user.username }}">
-            <span class="avatar avatar-sm app-avatar">{{ user.username[:2] | upper }}</span>
+          <a href="#" class="nav-link app-user-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+             aria-label="Menu utente {{ user.display_name }}">
+            <span class="avatar avatar-sm app-avatar">{{ user.display_name.split()[:2] | map('first') | join | upper }}</span>
           </a>
-          <div class="dropdown-menu dropdown-menu-end">
-            <div class="dropdown-header app-user-head">
-              <span class="d-block fw-medium app-user-name">{{ user.username }}</span>
-              <span class="d-block app-user-role">{{ 'Amministratore' if user.is_admin else 'Utente' }}</span>
+          <div class="dropdown-menu dropdown-menu-end app-user-menu">
+            <div class="app-user-head">
+              <span class="app-user-name">{{ user.display_name }}</span>
+              <span class="app-user-meta">{{ user.username }} · {{ 'SSO' if user.sso_user else 'accesso locale' }}</span>
             </div>
-            <a href="/profilo" class="dropdown-item{{ ' active' if path == '/profilo' }}"><i class="ti ti-user-circle dropdown-item-icon"></i>Profilo e password</a>
+            <a href="/profilo" class="dropdown-item{{ ' active' if path == '/profilo' }}"><i class="ti ti-user dropdown-item-icon"></i>Profilo</a>
+            {% if user.has_permission('users.manage') %}
+            <a href="/admin/utenti" class="dropdown-item"><i class="ti ti-users dropdown-item-icon"></i>Utenti e accessi</a>
+            {% endif %}
+            <button type="button" class="dropdown-item" data-theme-toggle>
+              <i class="ti ti-moon dropdown-item-icon" data-theme-icon></i><span data-theme-label>Tema scuro</span>
+            </button>
             <div class="dropdown-divider"></div>
             <form method="post" action="/logout">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <button class="dropdown-item"><i class="ti ti-logout dropdown-item-icon"></i>Esci</button>
+              <button class="dropdown-item text-danger"><i class="ti ti-logout dropdown-item-icon"></i>Esci</button>
             </form>
           </div>
         </div>
@@ -80,6 +88,7 @@
               </li>
             {% endif %}
           {% endfor %}
+          {% if ADMIN_MENU.is_visible(user) %}{{ nav_dropdown(ADMIN_MENU, split_last=true) }}{% endif %}
         </ul>
       </div>
     </div>

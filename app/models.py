@@ -67,6 +67,13 @@ class User(Base):
     def is_admin(self) -> bool:
         return self.role == "admin"
 
+    @property
+    def display_name(self) -> str:
+        """Nome leggibile: «giulia.verdi@opiquad.it» diventa «Giulia Verdi»."""
+        local = self.username.split("@", 1)[0]
+        parts = [p for p in local.replace("_", ".").split(".") if p]
+        return " ".join(p.capitalize() for p in parts) or self.username
+
     def has_permission(self, key: str) -> bool:
         return self.is_admin or key in (self.permissions or [])
 

@@ -52,6 +52,30 @@
     el.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
+  // Tema chiaro/scuro: scelto dal menu utente, ricordato in questo browser
+  function applyThemeLabels() {
+    const dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    document.querySelectorAll("[data-theme-label]").forEach((el) => (el.textContent = dark ? "Tema chiaro" : "Tema scuro"));
+    document.querySelectorAll("[data-theme-icon]").forEach((el) => {
+      el.classList.toggle("ti-moon", !dark);
+      el.classList.toggle("ti-sun", dark);
+    });
+  }
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-theme-toggle]")) return;
+    const root = document.documentElement;
+    const dark = root.getAttribute("data-bs-theme") !== "dark";
+    if (dark) root.setAttribute("data-bs-theme", "dark");
+    else root.removeAttribute("data-bs-theme");
+    try {
+      localStorage.setItem("mw-theme", dark ? "dark" : "light");
+    } catch (err) {
+      /* preferenza non salvabile: vale solo per questa pagina */
+    }
+    applyThemeLabels();
+  });
+  applyThemeLabels();
+
   // Form distruttivi: chiedi conferma con il testo in data-confirm
   document.addEventListener("submit", (event) => {
     const form = event.target;

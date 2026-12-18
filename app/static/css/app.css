@@ -1,61 +1,63 @@
 /* Ritocchi sopra Tabler: poche regole, solo dove l'interfaccia lo richiede. */
 :root {
-  --mw-header-bg: #1b2433;
-  --mw-header-line: rgba(255, 255, 255, .08);
+  --tblr-font-sans-serif: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mw-header-h: 4rem;
 }
+body { font-feature-settings: "cv11", "ss01"; }
 
 /* Contenitore unico per header e pagine: abbastanza largo per form + anteprima email affiancati */
 @media (min-width: 1200px) {
   .app-container { max-width: 1600px; }
 }
 
-/* Header orizzontale scuro: separa la navigazione dal contenuto chiaro */
+/* Header orizzontale: stesso colore delle superfici del tema (chiaro o scuro), separato da un filo */
 .app-header {
-  background: var(--mw-header-bg);
-  border-bottom: 1px solid var(--mw-header-line);
-  min-height: 3.75rem;
+  background: var(--tblr-bg-surface);
+  border-bottom: 1px solid var(--tblr-border-color);
+  min-height: var(--mw-header-h);
   padding-block: 0;
   position: sticky;
   top: 0;
   z-index: 1030;
 }
 .app-header .navbar-nav .nav-link {
-  color: rgba(255, 255, 255, .72);
+  color: var(--tblr-body-color);
   font-weight: 500;
   padding-inline: .75rem;
+  gap: .125rem;
+  border-radius: 0;
+  background: transparent !important;
+  transition: color .15s ease, box-shadow .15s ease;
 }
 .app-header .navbar-nav .nav-link:hover,
-.app-header .navbar-nav .nav-link:focus-visible,
-.app-header .navbar-nav .show > .nav-link { color: #fff; }
-.app-header .nav-link-icon { color: inherit; opacity: .85; }
+.app-header .navbar-nav .show > .nav-link { color: var(--tblr-primary); }
+.app-header .nav-link-icon { color: inherit; width: 1.25rem; height: 1.25rem; margin-right: .375rem; font-size: 1.125rem; }
+.app-header .dropdown-toggle::after { margin-left: .375rem; }
 @media (min-width: 992px) {
-  .app-header .navbar-collapse > .navbar-nav > .nav-item > .nav-link { min-height: 3.75rem; }
+  .app-header .navbar-collapse > .navbar-nav > .nav-item > .nav-link { min-height: var(--mw-header-h); }
   /* voce attiva: filo blu sul bordo inferiore dell'header */
-  .app-header .navbar-nav .nav-item.active > .nav-link { color: #fff; box-shadow: inset 0 -2px 0 var(--tblr-primary); }
-  .app-header .app-admin-nav .nav-item.active > .nav-link { box-shadow: none; }
+  .app-header .navbar-collapse .nav-item.active > .nav-link { box-shadow: inset 0 -2px 0 var(--tblr-primary); }
+  .app-header .nav-item.active::after { content: none; }
+  /* Tabler nasconde le icone del menu tra 992 e 1200: qui servono sempre */
+  .app-header .navbar-expand-lg .nav-link-icon, .app-header .nav-link-icon { display: inline-flex !important; }
 }
-.app-header .dropdown-menu { min-width: 14rem; }
-.app-header .dropdown-item-icon { opacity: .7; }
-.app-header .dropdown-item { color: rgba(255, 255, 255, .82); }
-.app-header .dropdown-item:hover,
-.app-header .dropdown-item:focus-visible { color: #fff; background: rgba(255, 255, 255, .07); }
-.app-header .dropdown-item.active { color: #fff; background: rgba(32, 107, 196, .35); }
-.app-header .dropdown-item.active .dropdown-item-icon { opacity: 1; }
-.app-header .dropdown-menu { background: #232d3f; border-color: var(--mw-header-line); }
+.app-header .dropdown-menu { min-width: 13.5rem; padding-block: .375rem; }
+.app-header .dropdown-item { padding-block: .5rem; }
+.app-header .dropdown-item-icon { color: var(--tblr-secondary); margin-right: .625rem; }
+.app-header .dropdown-item.active,
+.app-header .dropdown-item:active { color: var(--tblr-primary); background: var(--tblr-primary-lt); }
+.app-header .dropdown-item.active .dropdown-item-icon,
+.app-header .dropdown-item.text-danger .dropdown-item-icon { color: inherit; }
 
-/* Configurazione: pulsante distinto dalla navigazione di lavoro */
-.app-admin-nav .nav-link {
-  border: 1px solid var(--mw-header-line);
-  border-radius: var(--tblr-border-radius);
-  min-height: 2.25rem !important;
-  padding-block: .25rem;
-}
-.app-admin-nav .nav-item.active > .nav-link { color: #fff; border-color: var(--tblr-primary); background: rgba(32, 107, 196, .18); }
+/* Utente: iniziali su azzurro, menu con nome e tipo di accesso */
+.app-header-tools { gap: .25rem; }
 .app-user-toggle { padding: .25rem !important; }
-.app-avatar { background: var(--tblr-primary); color: #fff; font-weight: 600; }
-.app-user-head { line-height: 1.35; padding-bottom: .5rem; }
-.app-user-head .app-user-name { color: #fff; }
-.app-user-head .app-user-role { color: rgba(255, 255, 255, .65); }
+.app-user-toggle[aria-expanded="true"] .app-avatar { box-shadow: 0 0 0 2px var(--tblr-bg-surface), 0 0 0 4px var(--tblr-primary); }
+.app-avatar { background: var(--tblr-primary-lt); color: var(--tblr-primary); font-weight: 600; font-size: .75rem; }
+.app-user-menu { min-width: 16rem !important; }
+.app-user-head { display: grid; gap: .125rem; padding: .5rem 1rem .75rem; }
+.app-user-name { font-weight: 600; text-transform: uppercase; font-size: .8125rem; letter-spacing: .02em; }
+.app-user-meta { color: var(--tblr-secondary); font-size: .75rem; overflow-wrap: anywhere; }
 
 /* Barra dell'area Configurazione: compare solo nelle pagine /admin */
 .app-admin-bar {
@@ -74,7 +76,8 @@
 .app-admin-tabs .nav-link:hover { color: var(--tblr-body-color); }
 .app-admin-tabs .nav-link.active { color: var(--tblr-primary); border-bottom-color: var(--tblr-primary); }
 
-.app-brand { display: flex; align-items: center; gap: .5rem; font-weight: 600; letter-spacing: -.01em; color: #fff; margin-right: 1.5rem; }
+.app-brand { display: flex; align-items: center; gap: .625rem; font-weight: 600; font-size: 1.125rem; letter-spacing: -.01em; color: var(--tblr-body-color); margin-right: 1.5rem; }
+.app-brand:hover { color: var(--tblr-body-color); }
 .app-brand-mark {
   display: inline-grid;
   place-items: center;
@@ -157,15 +160,13 @@ code.inline-var { white-space: nowrap; }
 .btn { gap: .375rem; }
 .btn > .ti { font-size: 1.1em; }
 
-/* Header su schermi stretti: menu, marchio, poi Configurazione (solo icona) e utente sulla stessa riga */
+/* Header su schermi stretti: menu, marchio e utente sulla stessa riga, voci sotto */
 @media (max-width: 991.98px) {
   .app-header > .app-container { flex-wrap: wrap; column-gap: .5rem; }
-  .app-header .app-brand { margin-right: auto; order: 1; }
   .app-header .navbar-toggler { order: 0; }
+  .app-header .app-brand { margin-right: auto; order: 1; }
   .app-header .app-header-tools { order: 2; flex-wrap: nowrap; }
-  .app-header .navbar-collapse { order: 3; flex-basis: 100%; }
-  .app-admin-nav .nav-link-title { display: none; }
-  .app-admin-nav .nav-link { padding-inline: .5rem; }
+  .app-header .navbar-collapse { order: 3; flex-basis: 100%; padding-bottom: .5rem; }
   .app-header .navbar-collapse .nav-link { min-height: 2.75rem; }
 }
 
