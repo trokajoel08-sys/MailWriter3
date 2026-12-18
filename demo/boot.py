@@ -43,6 +43,21 @@ os.environ.update(
     }
 )
 
+# --- Export Excel non disponibile nella demo: openpyxl non viene caricato ---
+import sys  # noqa: E402
+import types  # noqa: E402
+
+
+def _no_excel(*args, **kwargs):
+    raise RuntimeError("Export Excel non disponibile nella demo")
+
+
+for _name in ("openpyxl", "openpyxl.styles", "openpyxl.utils"):
+    sys.modules[_name] = types.ModuleType(_name)
+sys.modules["openpyxl"].Workbook = _no_excel
+sys.modules["openpyxl.styles"].Font = _no_excel
+sys.modules["openpyxl.utils"].get_column_letter = _no_excel
+
 # --- Niente thread nel browser: le funzioni sincrone girano direttamente nel loop ---
 import anyio.to_thread  # noqa: E402
 

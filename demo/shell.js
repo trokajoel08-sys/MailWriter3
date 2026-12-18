@@ -1,12 +1,13 @@
 /* Guscio della demo: avvia l'app Python con Pyodide e fa da "browser" per le sue pagine.
    Ogni link, form o fetch della pagina diventa una chiamata a boot.handle() invece che a un server. */
 {
-  const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
-  const PACKAGES = [
-    "fastapi", "starlette", "pydantic", "pydantic-core", "sqlalchemy", "jinja2", "markupsafe", "anyio",
-    "sniffio", "idna", "typing-extensions", "annotated-types", "typing-inspection", "annotated-doc",
-    "httpx", "httpcore", "h11", "certifi", "bcrypt", "cryptography", "dnspython",
-  ];
+  // Motore e librerie sono file di questa pagina: nessun download da altri siti
+  const PYODIDE_URL = new URL("pyodide/", location.href).href;
+
+  // Il .wasm può arrivare senza il tipo "application/wasm": lo si compila dai byte, che funziona sempre
+  WebAssembly.compileStreaming = async (source) => WebAssembly.compile(await (await source).arrayBuffer());
+  WebAssembly.instantiateStreaming = async (source, imports) =>
+    WebAssembly.instantiate(await (await source).arrayBuffer(), imports);
   const ORIGIN = "https://mailwriter.demo";
 
   const frame = document.getElementById("app");
@@ -194,6 +195,11 @@
         if (!link) return;
         const href = link.getAttribute("href");
         if (!href || href.startsWith("#") || href.startsWith("javascript:")) return;
+        if (/\.(xlsx|csv)(\?|$)/.test(href)) {
+          event.preventDefault();
+          toast("Nella demo i file Excel non si scaricano: nell'app installata partirebbe il download.");
+          return;
+        }
         if (/^[a-z]+:/i.test(href) || href.startsWith("//")) {
           if (link.target === "_blank") return;
           event.preventDefault();
@@ -223,7 +229,8 @@
       const py = await loadPyodide({ indexURL: PYODIDE_URL });
       step("st-py", "ok");
       step("st-pkg", "run");
-      await py.loadPackage(PACKAGES, { messageCallback: () => {} });
+      const packages = await fetch("packages.json").then((r) => r.json());
+      await py.loadPackage(packages, { messageCallback: () => {}, checkIntegrity: true });
       step("st-pkg", "ok");
       step("st-app", "run");
       const [bundle, seed] = await Promise.all([
@@ -252,6 +259,7 @@
       const el = document.getElementById("err");
       el.hidden = false;
       el.textContent = "Avvio non riuscito: " + (err.message || err);
+      document.querySelectorAll("#loading li.run").forEach((li) => (li.className = ""));
     }
   }
 

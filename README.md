@@ -126,12 +126,17 @@ SQLite di esempio (`demo/demo.sql`). Le integrazioni (gestionale, Acronis, Proxm
 rispondono con dati finti e l'invio delle email è disattivato.
 
 ```bash
-python demo/build.py --out /percorso/demo --site-packages <venv Python 3.14>/lib/python3.14/site-packages
+python demo/build.py --out /percorso/demo \
+  --site-packages <venv Python 3.14>/lib/python3.14/site-packages \
+  --pyodide <distribuzione completa Pyodide 314.0.8>/pyodide
 ```
 
-Il venv deve contenere i pacchetti puri che Pyodide non include (`python-multipart`, `itsdangerous`,
-`email-validator`, `pyotp`, `openpyxl`, `pydantic-settings`); gli asset Tabler devono essere già in
-`app/static/vendor`. La cartella generata si pubblica come sito statico.
+La distribuzione completa è l'archivio `pyodide-314.0.8.tar.bz2` delle release di Pyodide su GitHub:
+lo script ne copia solo il motore e le librerie usate dall'app (circa 18 MB), così la demo non scarica
+nulla da altri siti. Il venv deve contenere i pacchetti puri che Pyodide non include
+(`python-multipart`, `itsdangerous`, `pyotp`, `pydantic-settings`); gli asset Tabler devono essere già
+in `app/static/vendor`. La cartella generata si pubblica come sito statico. L'export Excel nella demo
+è disattivato.
 
 ## Skill per Claude Code
 

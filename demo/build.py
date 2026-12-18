@@ -1,11 +1,12 @@
 """Prepara la demo di MailWriter3 che gira nel browser (Pyodide).
 
 Uso:
-    python demo/build.py --out <cartella> --site-packages <site-packages di un venv Python 3.14>
+    python demo/build.py --out <cartella> --site-packages <site-packages di un venv Python 3.14> \
+        --pyodide <cartella "pyodide" della distribuzione completa 314.0.8>
 
-Il venv deve avere i pacchetti puri che Pyodide non include (vedi VENDORED);
-gli altri (FastAPI, SQLAlchemy, Pydantic, ...) arrivano dal CDN di Pyodide.
-Gli asset Tabler devono già essere in app/static/vendor (docker/vendor-assets.sh).
+Tutto viene servito dalla cartella generata, senza CDN: il motore Pyodide e solo le librerie
+che servono all'app (PACKAGES e le loro dipendenze). I pacchetti puri che Pyodide non include
+(VENDORED) vengono presi dal venv. Gli asset Tabler devono già essere in app/static/vendor.
 """
 
 from __future__ import annotations
@@ -23,10 +24,7 @@ VENDORED = [
     "python_multipart",
     "multipart",
     "itsdangerous",
-    "email_validator",
     "pyotp",
-    "openpyxl",
-    "et_xmlfile",
     "pydantic_settings",
     "dotenv",
 ]
@@ -34,13 +32,37 @@ VENDORED = [
 VENDORED_DISTRIBUTIONS = [
     "python_multipart",
     "itsdangerous",
-    "email_validator",
     "pyotp",
-    "openpyxl",
-    "et_xmlfile",
     "pydantic_settings",
     "python_dotenv",
 ]
+
+# Librerie della distribuzione Pyodide usate dall'app (le dipendenze si aggiungono da sole)
+PACKAGES = ["fastapi", "sqlalchemy", "jinja2", "bcrypt", "pydantic", "httpx", "httpcore", "h11", "certifi", "idna"]
+PYODIDE_CORE = ["pyodide.js", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"]
+
+
+def copy_pyodide(dist: Path, out: Path) -> list[str]:
+    """Copia il motore e le sole librerie necessarie, con un file di lock ridotto a quelle."""
+    lock = json.loads((dist / "pyodide-lock.json").read_text(encoding="utf-8"))
+    packages = lock["packages"]
+    wanted: set[str] = set()
+    todo = list(PACKAGES)
+    while todo:
+        name = todo.pop().lower().replace("_", "-")
+        if name not in wanted:
+            wanted.add(name)
+            todo.extend(packages[name]["depends"])
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    for name in PYODIDE_CORE:
+        shutil.copyfile(dist / name, out / name)
+    for name in wanted:
+        shutil.copyfile(dist / packages[name]["file_name"], out / packages[name]["file_name"])
+    lock["packages"] = {name: packages[name] for name in sorted(wanted)}
+    (out / "pyodide-lock.json").write_text(json.dumps(lock), encoding="utf-8")
+    return sorted(wanted)
 
 
 def collect(base: Path, prefix: str, bundle: dict[str, str], suffixes: tuple[str, ...] | None = None) -> None:
@@ -56,6 +78,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--site-packages", required=True, type=Path)
+    parser.add_argument("--pyodide", required=True, type=Path)
     args = parser.parse_args()
     out: Path = args.out
 
@@ -93,7 +116,9 @@ def main() -> None:
         if (static / sub).exists():
             shutil.rmtree(static / sub)
         shutil.copytree(ROOT / "app/static" / sub, static / sub)
-    print(f"Demo pronta in {out} ({len(bundle)} file Python e template)")
+    loaded = copy_pyodide(args.pyodide, out / "pyodide")
+    (out / "packages.json").write_text(json.dumps(loaded), encoding="utf-8")
+    print(f"Demo pronta in {out}: {len(bundle)} file dell'app, librerie {', '.join(loaded)}")
 
 
 if __name__ == "__main__":
