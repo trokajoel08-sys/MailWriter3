@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}{% endblock %} · {{ settings.app_name }}</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <script src="/static/js/theme.js"></script>
+  <link rel="stylesheet" href="/static/vendor/inter/inter.css">
+  <link rel="stylesheet" href="/static/vendor/tabler/css/tabler.min.css">
+  <link rel="stylesheet" href="/static/vendor/tabler-icons/tabler-icons.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% macro nav_dropdown(item) %}
+  {% set children = item.visible_children(user) %}
+  <li class="nav-item dropdown{{ ' active' if item.is_active(path) }}">
+    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">
+      <i class="ti {{ item.icon }} nav-link-icon" aria-hidden="true"></i>
+      <span class="nav-link-title">{{ item.label }}</span>
+    </a>
+    <div class="dropdown-menu">
+      {% for child in children %}
+        <a class="dropdown-item{{ ' active' if child.is_active(path) }}" href="{{ child.href }}"
+           {% if child.is_active(path) %}aria-current="page"{% endif %}>
+          <i class="ti {{ child.icon }} dropdown-item-icon" aria-hidden="true"></i>{{ child.label }}
+        </a>
+      {% endfor %}
+    </div>
+  </li>
+{% endmacro %}
+<div class="page">
+  {% if user %}
+  <header class="navbar navbar-expand-lg app-header d-print-none">
+    <div class="app-container app-header-row">
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#main-menu"
+              aria-controls="main-menu" aria-expanded="false" aria-label="Apri il menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <a href="/home" class="app-brand">
+        <span class="app-brand-mark" aria-hidden="true"><i class="ti ti-mail-bolt"></i></span>
+        <span>MailWriter</span>
+      </a>
+      <div class="collapse navbar-collapse" id="main-menu">
+        <ul class="navbar-nav">
+          {% for item in MENU if item.allowed(user) %}
+            {% if item.children %}
+              {{ nav_dropdown(item) }}
+            {% else %}
+              <li class="nav-item{{ ' active' if item.is_active(path) }}">
+                <a class="nav-link" href="{{ item.href }}" {% if item.is_active(path) %}aria-current="page"{% endif %}>
+                  <i class="ti {{ item.icon }} nav-link-icon" aria-hidden="true"></i>
+                  <span class="nav-link-title">{{ item.label }}</span>
+                </a>
+              </li>
+            {% endif %}
+          {% endfor %}
+          {% if ADMIN_MENU.allowed(user) %}
+            {% set admin_first = ADMIN_MENU.visible_children(user) | first %}
+            {% if admin_first %}
+            <li class="nav-item{{ ' active' if ADMIN_MENU.is_active(path) }}">
+              <a class="nav-link" href="{{ admin_first.href }}" {% if ADMIN_MENU.is_active(path) %}aria-current="page"{% endif %}>
+                <i class="ti {{ ADMIN_MENU.icon }} nav-link-icon" aria-hidden="true"></i>
+                <span class="nav-link-title">{{ ADMIN_MENU.label }}</span>
+              </a>
+            </li>
+            {% endif %}
+          {% endif %}
+        </ul>
+      </div>
+      <div class="app-header-tools">
+        <button type="button" class="btn btn-ghost-secondary btn-icon" data-theme-toggle aria-label="Cambia tema">
+          <i class="ti ti-moon" data-theme-icon aria-hidden="true"></i>
+        </button>
+        <div class="dropdown">
+          <a href="#" class="app-user-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+             aria-label="Menu utente {{ user.display_name }}">
+            <span class="avatar avatar-sm app-avatar">{{ user.initials }}</span>
+          </a>
+          <div class="dropdown-menu dropdown-menu-end app-user-menu">
+            <div class="app-user-head">
+              <span class="app-user-name">{{ user.display_name }}</span>
+              <span class="app-user-meta">{{ user.username }} · {{ 'SSO' if user.sso_user else 'accesso locale' }}</span>
+            </div>
+            <a href="/profilo" class="dropdown-item"><i class="ti ti-user dropdown-item-icon"></i>Profilo</a>
+            <div class="dropdown-divider"></div>
+            <form method="post" action="/logout">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="dropdown-item text-danger"><i class="ti ti-logout dropdown-item-icon"></i>Esci</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+  {% if ADMIN_MENU.is_active(path) %}
+  <nav class="app-admin-bar d-print-none" aria-label="Configurazione">
+    <div class="app-container">
+      <ul class="nav app-admin-tabs">
+        {% for child in ADMIN_MENU.visible_children(user) %}
+          <li class="nav-item">
+            <a class="nav-link{{ ' active' if child.is_active(path) }}" href="{{ child.href }}"
+               {% if child.is_active(path) %}aria-current="page"{% endif %}>
+              <i class="ti {{ child.icon }}" aria-hidden="true"></i>{{ child.label }}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </nav>
+  {% endif %}
+  {% endif %}
+  <main class="page-wrapper">
+    {% block page %}
+    <div class="app-container app-page">
+      <div class="app-page-head">
+        <div>
+          <h1 class="app-title">{{ self.title() }}</h1>
+          {% block subtitle %}{% endblock %}
+        </div>
+        <div class="btn-list">{% block actions %}{% endblock %}</div>
+      </div>
+      {% include "partials/flashes.html" %}
+      {% block content %}{% endblock %}
+    </div>
+    {% endblock %}
+  </main>
+</div>
+<div class="app-toasts" id="app-toasts" aria-live="polite"></div>
+<script src="/static/vendor/tabler/js/tabler.min.js" defer></script>
+<script src="/static/js/app.js" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Servizi email{% endblock %}
+{% block subtitle %}<p class="app-subtitle">Campi del modulo e testo dell'email di ogni servizio. Trascina le righe per cambiare l'ordine in Scrivi email.</p>{% endblock %}
+{% block content %}
+<script type="application/json" id="services-config">{{ services | tojson }}</script>
+<div class="services-page" x-data="servicesList">
+  <template x-for="group in groups" :key="group.kind">
+    <section class="panel table-panel services-group" :aria-label="group.title">
+      <header class="services-group-head">
+        <h2 class="panel-title" x-text="group.title"></h2>
+        <span class="pane-meta" x-text="group.meta"></span>
+        {% if can_add %}
+        <a class="btn btn-primary btn-sm ms-auto" :href="group.kind === 'exclusive' ? '/admin/servizi/nuovo?tipo=exclusive' : '/admin/servizi/nuovo'">
+          <i class="ti ti-plus" aria-hidden="true"></i>Nuovo</a>
+        {% endif %}
+      </header>
+      <ul class="services-list">
+        <template x-for="(s, index) in group.items" :key="s.id">
+          <li class="service-line" :class="{ 'is-off': s.disabled, 'is-drop': dropKind === group.kind && dropIndex === index }"
+              @dragover.prevent="dragOver(group.kind, index)" @drop.prevent="drop(group.kind, index)">
+            <span class="drag-handle" draggable="true" @dragstart="dragStart(group.kind, index, $event)" @dragend="dragEnd()" title="Trascina per spostare" aria-hidden="true"><i class="ti ti-grip-vertical"></i></span>
+            <a class="service-name" :href="'/admin/servizi/' + s.id">
+              <span x-text="s.name"></span>
+              <span class="service-meta" x-text="lineMeta(s)"></span>
+            </a>
+            <span class="badge" :class="s.commerciale_cc ? 'bg-green-lt' : 'bg-secondary-lt'" :title="s.commerciale_cc ? 'Copia al commerciale attiva' : 'Copia al commerciale spenta'"
+                  x-text="s.commerciale_cc ? 'CC' : 'No CC'"></span>
+            <label class="form-check form-switch m-0" :title="s.disabled ? 'Non compare in Scrivi email' : 'Compare in Scrivi email'">
+              <input type="checkbox" class="form-check-input" :checked="!s.disabled" @change="toggle(s, $event.target)" :aria-label="'Attivo: ' + s.name">
+              <span class="form-check-label" x-text="s.disabled ? 'Spento' : 'Attivo'"></span>
+            </label>
+            <div class="service-moves">
+              <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm" :disabled="index === 0" @click="move(group.kind, index, -1)" :aria-label="'Sposta su ' + s.name"><i class="ti ti-chevron-up"></i></button>
+              <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm" :disabled="index === group.items.length - 1" @click="move(group.kind, index, 1)" :aria-label="'Sposta giù ' + s.name"><i class="ti ti-chevron-down"></i></button>
+            </div>
+            <a class="btn btn-ghost-secondary btn-icon btn-sm" :href="'/admin/servizi/' + s.id" :aria-label="'Modifica ' + s.name" title="Modifica"><i class="ti ti-pencil"></i></a>
+          </li>
+        </template>
+      </ul>
+      <p class="pane-empty m-3" x-show="group.items.length === 0">Nessun elemento</p>
+    </section>
+  </template>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/services.js" defer></script>
+<script src="/static/vendor/alpine/alpine-csp.min.js" defer></script>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "auth/_layout.html" %}
+{% block content %}
+<h1 class="h2 mb-1">Accedi</h1>
+<p class="text-secondary mb-4">Email ai clienti e strumenti tecnici Opiquad</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% if sso_enabled %}
+<a href="/login/sso" class="btn btn-primary w-100"><i class="ti ti-shield-lock" aria-hidden="true"></i>Accedi con SSO Opiquad</a>
+<div class="hr-text">oppure con utente locale</div>
+{% endif %}
+<form method="post" action="/login" autocomplete="on">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="mb-3">
+    <label class="form-label" for="username">Utente</label>
+    <input class="form-control" id="username" name="username" value="{{ username or '' }}" autocomplete="username" required autofocus>
+  </div>
+  <div class="mb-4">
+    <label class="form-label" for="password">Password</label>
+    <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
+  </div>
+  <button class="btn {{ 'btn-outline-secondary' if sso_enabled else 'btn-primary' }} w-100" type="submit">Accedi</button>
+</form>
+{% endblock %}

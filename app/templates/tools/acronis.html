@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Acronis Meter{% endblock %}
+{% block subtitle %}<p class="app-subtitle">Workload protetti e quote per cliente, letti in tempo reale da Acronis Cyber Protect Cloud.</p>{% endblock %}
+{% block content %}
+{% if not configured %}
+<div class="alert alert-warning" role="alert">Acronis non è configurato: servono ACRONIS_DATACENTER_URL, ACRONIS_CLIENT_ID, ACRONIS_CLIENT_SECRET e ACRONIS_ROOT_TENANT_ID.</div>
+{% endif %}
+<div class="tool-grid">
+  <form method="get" class="panel p-3 tool-form">
+    <label class="form-label" for="clienti">Clienti</label>
+    <textarea class="form-control" id="clienti" name="clienti" rows="10" placeholder="Un cliente per riga">{{ clienti }}</textarea>
+    <div class="form-hint">Fino a 30 nomi, cercati come in Acronis</div>
+    <button class="btn btn-primary w-100 mt-3" {{ 'disabled' if not configured }}><i class="ti ti-chart-bar" aria-hidden="true"></i>Calcola</button>
+  </form>
+  <div class="tool-results">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    {% if missing %}<div class="alert alert-warning" role="alert">Non trovati: {{ missing | join(', ') }}</div>{% endif %}
+    {% if reports %}
+      {% for r in reports %}
+      <section class="panel acronis-card">
+        <header class="acronis-head">
+          <h2 class="panel-title">{{ r.tenant }}</h2>
+          <span class="acronis-total"><strong>{{ r.total }}</strong> workload protetti</span>
+        </header>
+        <ul class="usage-list">
+          {% for w in r.workloads %}
+          {% set pct = (w.used / w.quota * 100) | round | int if w.quota else 0 %}
+          <li class="usage-row{{ ' is-idle' if not w.used and not w.quota }}">
+            <span>{{ w.label }}</span>
+            <span class="usage-bar" aria-hidden="true"><span style="width: {{ [pct, 100] | min }}%" class="{{ 'is-over' if pct > 100 }}"></span></span>
+            <span class="usage-num">{{ w.used }}{% if w.quota %} / {{ w.quota }}{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endfor %}
+    {% elif not searched %}
+      <div class="panel empty-note">Inserisci i clienti e premi Calcola</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

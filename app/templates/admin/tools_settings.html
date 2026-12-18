@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Default strumenti{% endblock %}
+{% block subtitle %}<p class="app-subtitle">Valori proposti all'apertura degli strumenti, uno per riga.</p>{% endblock %}
+{% block content %}
+<div class="row g-3">
+  {% if user.has_permission('acronis.manage') %}
+  <div class="col-lg-6">
+    <form method="post" action="/admin/strumenti" class="panel p-4 h-100 d-grid gap-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="section" value="acronis">
+      <div><h2 class="panel-title">Acronis Meter</h2><p class="text-secondary small mb-0">Clienti precompilati nella ricerca</p></div>
+      <textarea class="form-control font-monospace" name="values" rows="12" aria-label="Clienti Acronis predefiniti">{{ acronis }}</textarea>
+      <div><button class="btn btn-primary">Salva clienti</button></div>
+    </form>
+  </div>
+  {% endif %}
+  {% if user.has_permission('proxmox.manage_defaults') %}
+  <div class="col-lg-6">
+    <form method="post" action="/admin/strumenti" class="panel p-4 h-100 d-grid gap-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="section" value="proxmox">
+      <div><h2 class="panel-title">Proxmox FastCheck</h2><p class="text-secondary small mb-0">VM controllate con «VM predefinite»</p></div>
+      <textarea class="form-control font-monospace" name="values" rows="12" aria-label="VM Proxmox predefinite">{{ proxmox }}</textarea>
+      <div><button class="btn btn-primary">Salva VM</button></div>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

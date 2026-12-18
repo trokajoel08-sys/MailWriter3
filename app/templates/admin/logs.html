@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Log attività{% endblock %}
+{% block content %}
+<nav class="segmented mb-3 log-channels" aria-label="Registro">
+  {% for key, label in channels.items() %}
+  <a href="/admin/log?channel={{ key }}" class="{{ 'is-active' if key == channel }}" {{ 'aria-current=page' if key == channel }}>{{ label }}</a>
+  {% endfor %}
+</nav>
+<form class="toolbar" method="get">
+  <input type="hidden" name="channel" value="{{ channel }}">
+  <div class="input-icon toolbar-search">
+    <span class="input-icon-addon"><i class="ti ti-search" aria-hidden="true"></i></span>
+    <input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Cerca nel messaggio" aria-label="Cerca nel messaggio">
+  </div>
+  <select class="form-select w-auto" name="level" aria-label="Livello">
+    <option value="">Tutti i livelli</option>
+    {% for l in ['INFO', 'WARNING', 'ERROR'] %}<option value="{{ l }}" {{ 'selected' if l == level }}>{{ l }}</option>{% endfor %}
+  </select>
+  <label class="toolbar-date"><span>Dal</span><input type="date" class="form-control" name="date_from" value="{{ date_from }}"></label>
+  <label class="toolbar-date"><span>Al</span><input type="date" class="form-control" name="date_to" value="{{ date_to }}"></label>
+  <button class="btn">Filtra</button>
+  {% if q or level or date_from or date_to %}<a class="btn btn-ghost-secondary" href="/admin/log?channel={{ channel }}">Azzera</a>{% endif %}
+</form>
+<div class="panel table-panel">
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table table-vcenter log-table">
+      <thead><tr><th>Quando</th><th>Livello</th><th>Messaggio</th><th>Utente</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        {% set ctx = r.context or {} %}
+        <tr>
+          <td class="text-secondary text-nowrap">{{ r.timestamp | date }}</td>
+          <td>{{ r.level | level_badge }}</td>
+          <td>
+            <div class="text-break">{{ r.message }}</div>
+            {% set extra = ctx | dictsort | rejectattr(0, 'in', ['username', 'user_id']) | list %}
+            {% if extra %}
+            <details class="log-context"><summary>Dettagli</summary>
+              <dl>{% for k, v in extra %}<dt>{{ k }}</dt><dd>{{ v | join(', ') if v is iterable and v is not string and v is not mapping else v }}</dd>{% endfor %}</dl>
+            </details>
+            {% endif %}
+          </td>
+          <td class="text-secondary text-break">{{ ctx.username or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-note">Nessun evento con questi filtri</p>
+  {% endif %}
+</div>
+{% include "partials/pagination.html" %}
+{% endblock %}

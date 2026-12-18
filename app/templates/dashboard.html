@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block subtitle %}<p class="app-subtitle">Ultimi 30 giorni</p>{% endblock %}
+{% block content %}
+{% set s = stats %}
+{% set diff = s.sent - s.sent_before %}
+<div class="stat-row">
+  <div class="panel stat">
+    <span class="stat-label">Email inviate</span>
+    <strong class="stat-value">{{ s.sent }}</strong>
+    <span class="stat-delta {{ 'is-up' if diff > 0 else ('is-down' if diff < 0 else '') }}">{{ ('+' if diff > 0 else '') ~ diff }} rispetto ai 30 giorni prima</span>
+  </div>
+  <div class="panel stat">
+    <span class="stat-label">Anteprime generate</span>
+    <strong class="stat-value">{{ s.previews }}</strong>
+    <span class="stat-delta">Anche più di una per email inviata</span>
+  </div>
+  <div class="panel stat">
+    <span class="stat-label">Invii non riusciti</span>
+    <strong class="stat-value{{ ' text-danger' if s.failed }}">{{ s.failed }}</strong>
+    <span class="stat-delta">Dettagli nel log Email inviate</span>
+  </div>
+  <div class="panel stat">
+    <span class="stat-label">Destinatari in storico</span>
+    <strong class="stat-value">{{ s.recipients }}</strong>
+    <span class="stat-delta">Indirizzi suggeriti in Scrivi email</span>
+  </div>
+</div>
+
+<section class="panel chart-panel" aria-labelledby="chart-title">
+  <header class="chart-head">
+    <h2 class="panel-title" id="chart-title">Email inviate al giorno</h2>
+    <span class="pane-meta">massimo {{ s.max_daily }} in un giorno</span>
+  </header>
+  {% set top = [s.max_daily, 1] | max %}
+  <div class="bars" role="img" aria-label="Email inviate negli ultimi 30 giorni, massimo {{ s.max_daily }} in un giorno">
+    {% for d in s.daily %}
+    <div class="bar{{ ' is-today' if loop.last }}" title="{{ d.label }}: {{ d.count }}">
+      <span class="bar-fill" style="height: {{ (d.count / top * 100) | round(1) }}%"></span>
+      <span class="bar-label">{{ d.label if loop.index0 % 5 == 4 or loop.first else '' }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="rank-grid">
+  {% macro ranking(title, rows, empty) %}
+  <section class="panel rank-panel">
+    <h2 class="panel-title">{{ title }}</h2>
+    {% if rows %}
+    {% set peak = rows | map(attribute=1) | max %}
+    <ol class="rank-list">
+      {% for name, count in rows %}
+      <li><span class="rank-name">{{ name }}</span><span class="rank-num">{{ count }}</span>
+        <span class="rank-bar" aria-hidden="true"><span style="width: {{ (count / ([peak, 1] | max) * 100) | round(1) }}%"></span></span></li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="text-secondary small mb-0 mt-2">{{ empty }}</p>{% endif %}
+  </section>
+  {% endmacro %}
+  {{ ranking("Servizi più inviati", s.top_services, "Nessun invio nel periodo") }}
+  {{ ranking("Anteprime per operazione", s.by_action, "Nessuna anteprima") }}
+  {{ ranking("Operatori", s.top_users, "Nessun invio nel periodo") }}
+  {{ ranking("Destinatari frequenti", s.top_recipients, "Storico vuoto") }}
+</div>
+{% endblock %}

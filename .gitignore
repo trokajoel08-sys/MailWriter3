@@ -1,0 +1,15 @@
+.claude/skills/
+.claude/.skills-src/
+graphify-out/cache/
+
+# Python / runtime
+__pycache__/
+*.pyc
+.venv/
+.env
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# asset Tabler scaricati in build (npm)
+app/static/vendor/
+node_modules/

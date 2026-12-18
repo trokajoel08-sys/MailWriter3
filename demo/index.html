@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anteprima MailWriter3</title>
+<meta name="claude:search" content="Demo funzionante di MailWriter3, l'app interna per scrivere le email dei servizi ai clienti, gestire il magazzino e consultare Acronis e Proxmox. Gira interamente nel browser con dati di esempio: si possono compilare email, creare prodotti, assegnazioni e utenti; le email non vengono inviate. Interfaccia gestionale Tabler con header in alto.">
+<link rel="icon" href="static/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="static/vendor/inter/inter.css">
+<style>
+  :root { color-scheme: light; --ink: #182433; --muted: #5c6b7f; --line: #dce1e7; --blue: #066fd1; --bg: #f6f8fb; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 14px/1.45 "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  #bar { display: flex; align-items: center; gap: 12px; padding: 6px 16px; background: #e8f1fb; border-bottom: 1px solid #c9ddf2; color: #0b3f73; font-size: 13px; flex-wrap: wrap; }
+  #bar b { font-weight: 600; }
+  #bar .sp { margin-left: auto; }
+  #bar button { font: inherit; color: #0b3f73; background: #fff; border: 1px solid #b6cfea; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  #bar button:hover { border-color: var(--blue); color: var(--blue); }
+  #bar button:focus-visible, #dlg button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  #app { flex: 1; width: 100%; border: 0; display: block; background: var(--bg); }
+  #loading { position: absolute; inset: 37px 0 0; display: grid; place-items: center; background: var(--bg); }
+  #loading[hidden] { display: none; }
+  #loading .box { width: min(420px, 90vw); }
+  #loading h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  #loading p { margin: 0 0 16px; color: var(--muted); }
+  #loading ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  #loading li { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+  #loading li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+  #loading li.run { color: var(--ink); }
+  #loading li.run::before { border-color: var(--blue); border-right-color: transparent; animation: spin .8s linear infinite; }
+  #loading li.ok::before { background: var(--blue); border-color: var(--blue); }
+  #loading .err { color: #b42318; margin-top: 16px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #loading li.run::before { animation: none; } }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, 92vw); background: #182433; color: #fff; padding: 10px 16px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #toast.show { opacity: 1; }
+  #dlg { border: 0; border-radius: 10px; padding: 20px; width: min(400px, 92vw); box-shadow: 0 12px 40px rgba(0,0,0,.25); font: inherit; color: var(--ink); }
+  #dlg::backdrop { background: rgba(24,36,51,.35); }
+  #dlg p { margin: 0 0 20px; font-size: 15px; }
+  #dlg .row { display: flex; justify-content: flex-end; gap: 8px; }
+  #dlg button { font: inherit; border-radius: 6px; padding: 7px 14px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  #dlg button.ok { background: var(--blue); border-color: var(--blue); color: #fff; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span><b>MailWriter3</b> · demo che gira nel tuo browser con dati di esempio: tutto funziona, tranne l'invio delle email.</span>
+  <span class="sp">Accesso: admin / password-admin</span>
+  <button type="button" id="reset">Ripristina dati</button>
+</div>
+<iframe id="app" title="MailWriter3"></iframe>
+<div id="loading" role="status" aria-live="polite">
+  <div class="box">
+    <h1>Avvio di MailWriter3</h1>
+    <p>L'app vera, in Python, viene caricata nel browser. La prima volta servono alcuni secondi.</p>
+    <ol>
+      <li id="st-py">Python (Pyodide)</li>
+      <li id="st-pkg">FastAPI, SQLAlchemy e librerie</li>
+      <li id="st-app">Codice dell'app e dati di esempio</li>
+      <li id="st-login">Accesso come amministratore</li>
+    </ol>
+    <div class="err" id="err" hidden></div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg">
+  <p id="dlg-msg"></p>
+  <div class="row"><button type="button" value="no" id="dlg-no">Annulla</button><button type="button" class="ok" value="ok" id="dlg-ok">Conferma</button></div>
+</dialog>
+<script src="pyodide/pyodide.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

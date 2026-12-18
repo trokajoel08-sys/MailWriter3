@@ -1,0 +1,7 @@
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pagine">
+  <span class="pager-meta">Pagina {{ page }} di {{ pages }} · {{ total }} righe</span>
+  <a class="btn btn-sm{{ ' disabled' if page <= 1 }}" href="{{ query(request, page=page - 1) }}" aria-label="Pagina precedente"><i class="ti ti-chevron-left"></i></a>
+  <a class="btn btn-sm{{ ' disabled' if page >= pages }}" href="{{ query(request, page=page + 1) }}" aria-label="Pagina successiva"><i class="ti ti-chevron-right"></i></a>
+</nav>
+{% endif %}

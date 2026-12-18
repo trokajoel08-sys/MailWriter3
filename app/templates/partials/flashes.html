@@ -1,0 +1,9 @@
+{% for f in flashes %}
+  <div class="alert alert-{{ f.category }} alert-dismissible" role="alert">
+    <div class="d-flex gap-2">
+      <i class="ti {{ 'ti-alert-triangle' if f.category in ('danger', 'warning') else 'ti-check' }} alert-icon" aria-hidden="true"></i>
+      <div>{{ f.message }}</div>
+    </div>
+    <a class="btn-close" data-bs-dismiss="alert" aria-label="Chiudi"></a>
+  </div>
+{% endfor %}

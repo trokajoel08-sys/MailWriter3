@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Errore {{ status }}{% endblock %}
+{% block page %}
+<div class="app-container app-page">
+  <div class="panel empty-state">
+    <div class="stat-value mb-2">{{ status }}</div>
+    <p class="mb-3">{{ message }}</p>
+    <a class="btn btn-primary" href="/home">Torna all'inizio</a>
+  </div>
+</div>
+{% endblock %}

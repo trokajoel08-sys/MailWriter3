@@ -1,0 +1,33 @@
+{% extends "auth/_layout.html" %}
+{% block title %}Accesso SSO{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Accesso SSO</h1>
+{% if error %}<div class="alert alert-danger mt-3" role="alert">{{ error }}</div>{% endif %}
+{% if step == "code" %}
+<p class="text-secondary mb-4">Inserisci il codice dell'app di autenticazione per {{ email }}.</p>
+<form method="post" action="/login/sso/codice">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="mb-4">
+    <label class="form-label" for="code">Codice a 6 cifre</label>
+    <input class="form-control form-control-lg text-center font-monospace" id="code" name="code" inputmode="numeric"
+           autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
+  </div>
+  <button class="btn btn-primary w-100" type="submit">Verifica</button>
+</form>
+{% else %}
+<p class="text-secondary mb-4">Usa le credenziali del portale Opiquad.</p>
+<form method="post" action="/login/sso">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="mb-3">
+    <label class="form-label" for="email">Email</label>
+    <input class="form-control" id="email" name="email" type="email" value="{{ email or '' }}" autocomplete="username" required autofocus>
+  </div>
+  <div class="mb-4">
+    <label class="form-label" for="password">Password</label>
+    <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
+  </div>
+  <button class="btn btn-primary w-100" type="submit">Continua</button>
+</form>
+{% endif %}
+<a class="d-block text-center mt-3" href="/login">Torna all'accesso locale</a>
+{% endblock %}
