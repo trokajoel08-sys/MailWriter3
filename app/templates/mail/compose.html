@@ -4,6 +4,7 @@
 {% block actions %}
   <button type="button" class="btn btn-ghost-secondary" id="reset-form"><i class="ti ti-eraser"></i> Ricomincia</button>
 {% endblock %}
+{% macro tile_title(svc) %}{% if (svc.name | short_name) != svc.name %} title="{{ svc.name }}"{% endif %}{% endmacro %}
 {% block content %}
 {% if not smtp_ready %}
   <div class="alert alert-warning">
@@ -90,7 +91,7 @@
             {% for svc in standard %}
               <label class="form-selectgroup-item">
                 <input type="checkbox" class="form-selectgroup-input" name="service" value="{{ svc.id }}">
-                <span class="form-selectgroup-label">{{ svc.name }}</span>
+                <span class="form-selectgroup-label"{{ tile_title(svc) }}>{{ svc.name | short_name }}</span>
               </label>
             {% endfor %}
           </div>
@@ -100,15 +101,18 @@
         </div>
         <div class="card-body d-none" id="pane-exclusive">
           <div class="form-label">Comunicazione</div>
-          <div class="service-picker" role="radiogroup" aria-label="Comunicazione dedicata">
+          <div class="service-picker service-picker-single" role="radiogroup" aria-label="Comunicazione dedicata">
             {% for svc in exclusive %}
               <label class="form-selectgroup-item">
                 <input type="radio" class="form-selectgroup-input" name="exclusive" value="{{ svc.id }}">
-                <span class="form-selectgroup-label">{{ svc.name }}</span>
+                <span class="form-selectgroup-label"{{ tile_title(svc) }}>
+                  <span class="form-selectgroup-check" aria-hidden="true"></span>
+                  <span>{{ svc.name | short_name }}</span>
+                </span>
               </label>
             {% endfor %}
           </div>
-          <small class="form-hint mt-2">Una comunicazione dedicata viene inviata da sola, senza altri servizi.</small>
+          <small class="form-hint mt-2">Si invia da sola, senza altri servizi</small>
         </div>
       </div>
 

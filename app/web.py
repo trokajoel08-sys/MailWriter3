@@ -85,7 +85,14 @@ def _query(request: Request, **overrides: Any) -> str:
     return "?" + urlencode(params)
 
 
-templates.env.filters.update(date=_fmt_date, money=_fmt_money, nl2br=_nl2br, status_badge=_status_badge)
+def _short_name(name: str) -> str:
+    """Nome breve per i riquadri: "XDR – Extended Detection & Response" diventa "XDR"."""
+    return name.split(" – ", 1)[0].strip() or name
+
+
+templates.env.filters.update(
+    short_name=_short_name, date=_fmt_date, money=_fmt_money, nl2br=_nl2br, status_badge=_status_badge
+)
 templates.env.globals.update(
     MENU=MENU,
     ADMIN_MENU=ADMIN_MENU,

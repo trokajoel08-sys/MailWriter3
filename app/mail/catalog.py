@@ -345,7 +345,7 @@ Il recupero del backup potrà essere richiesto in qualsiasi momento alla divisio
     },
     {
         "id": "s-11",
-        "name": "Posta Elettronica Certificata",
+        "name": "Promopec",
         "heading": "POSTA ELETTRONICA CERTIFICATA",
         "fields": [
             f("pec", "Email certificata", "email", required=True, placeholder="pec@promopec.it", col=5),
@@ -386,7 +386,7 @@ Per la configurazione, puoi consultare la guida dedicata: <a href="https://www.o
     },
     {
         "id": "s-12",
-        "name": "Assistenza Promocare",
+        "name": "Promocare",
         "heading": "ASSISTENZA PROMOCARE",
         "fields": [
             f(
@@ -410,7 +410,7 @@ Per la configurazione, puoi consultare la guida dedicata: <a href="https://www.o
     },
     {
         "id": "s-13",
-        "name": "Certificato SSL",
+        "name": "Attivazione SSL",
         "heading": "CERTIFICATO SSL",
         "fields": [f("dominio", "Nome comune del certificato", required=True, placeholder="www.example.com", col=6)],
         "body": """<p>Certificato di sicurezza SSL per la protezione dei dati e la navigazione sicura sul tuo sito.</p>
@@ -429,7 +429,7 @@ Per la configurazione, puoi consultare la guida dedicata: <a href="https://www.o
     },
     {
         "id": "s-15",
-        "name": "Dark Web Monitoring",
+        "name": "DAD – Digital Asset Defender",
         "heading": None,
         "fields": [f("licenze", "Numero licenze", "number", required=True, min=1, col=3)],
         "body": """<p>Sistema di monitoraggio proattivo per la protezione dei dati e delle informazioni sensibili online.</p>
@@ -440,7 +440,7 @@ Per la configurazione, puoi consultare la guida dedicata: <a href="https://www.o
     },
     {
         "id": "s-16",
-        "name": "Mail Archiving",
+        "name": "Email Backup",
         "heading": None,
         "fields": [
             f("dominio", "Dominio", required=True, col=5),
@@ -457,7 +457,7 @@ Per la configurazione, puoi consultare la guida dedicata: <a href="https://www.o
     },
     {
         "id": "s-17",
-        "name": "RMM",
+        "name": "RMM – Remote Monitoring & Management",
         "heading": None,
         "fields": [f("licenze", "Numero licenze", "number", required=True, min=1, col=3)],
         "body": """<p>Soluzione per il controllo remoto e la manutenzione proattiva dei dispositivi aziendali, con interventi automatizzati e reportistica avanzata.</p>
@@ -468,7 +468,7 @@ Per la configurazione, puoi consultare la guida dedicata: <a href="https://www.o
     },
     {
         "id": "s-18",
-        "name": "EDR",
+        "name": "XDR – Extended Detection & Response",
         "heading": None,
         "fields": [f("licenze", "Numero licenze", "number", required=True, min=1, col=3)],
         "body": """<p>Piattaforma di sicurezza avanzata che integra analisi comportamentale e risposta automatica alle minacce informatiche in tempo reale.</p>
@@ -481,7 +481,7 @@ Per la configurazione, puoi consultare la guida dedicata: <a href="https://www.o
     {
         "id": "e-1",
         "kind": "exclusive",
-        "name": "Comunicazione libera",
+        "name": "Altro",
         "heading": None,
         "intro": GREETING_ONLY,
         "intro_footer": "Nel caso avessi bisogno di ricontattarci, di seguito trovi i nostri canali di supporto:<br>",
@@ -504,7 +504,7 @@ Per la configurazione, puoi consultare la guida dedicata: <a href="https://www.o
     {
         "id": "e-2",
         "kind": "exclusive",
-        "name": "Trasferimento dominio",
+        "name": "Operazione su dominio",
         "heading": None,
         "intro": GREETING_ONLY,
         "subject": "{% if select == 'avvio' %}Conferma avvio trasferimento - {{ dominio }}"
@@ -532,7 +532,7 @@ Per la gestione dei DNS e il codice auth-info accedere a https://my.opiquad.it o
     {
         "id": "e-3",
         "kind": "exclusive",
-        "name": "Certificato SSL: rilascio o rinnovo",
+        "name": "Operazione su SSL",
         "heading": "CERTIFICATO SSL",
         "subject": "{% if select == 'rilascio' %}Rilascio{% else %}Rinnovo{% endif %} certificato SSL - {{ dominio }}",
         "intro": GREETING_ONLY,
@@ -571,7 +571,7 @@ Se dovesse ignorare questo passaggio, dal giorno {{ data | data_it }} il sito ri
     {
         "id": "e-4",
         "kind": "exclusive",
-        "name": "Comunicazione nuova password",
+        "name": "Invio nuova password",
         "heading": "NUOVA PASSWORD",
         "intro": GREETING_ONLY,
         "remove_commerciale_cc": True,
@@ -583,7 +583,7 @@ Se dovesse ignorare questo passaggio, dal giorno {{ data | data_it }} il sito ri
     {
         "id": "e-5",
         "kind": "exclusive",
-        "name": "Report MSP mensile",
+        "name": "Invio report MSP",
         "heading": None,
         "intro": GREETING_ONLY,
         "remove_commerciale_cc": True,
@@ -604,7 +604,7 @@ Se dovesse ignorare questo passaggio, dal giorno {{ data | data_it }} il sito ri
     {
         "id": "e-6",
         "kind": "exclusive",
-        "name": "OpiCare patching VM",
+        "name": "Opicare patching",
         "heading": "OPICARE PATCHING",
         "intro": GREETING_ONLY,
         "remove_commerciale_cc": True,
