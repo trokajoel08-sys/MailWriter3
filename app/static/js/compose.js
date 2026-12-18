@@ -40,7 +40,6 @@ document.addEventListener("alpine:init", () => {
     html: "",
     previewCc: [],
     busy: false,
-    sending: false,
     fileCount: 0,
     _timer: null,
     _toTimer: null,
@@ -337,7 +336,7 @@ document.addEventListener("alpine:init", () => {
     },
     summaryMeta() {
       const parts = [];
-      parts.push(this.to ? "a " + this.to : "destinatario mancante");
+      if (this.to) parts.push("a " + this.to);
       parts.push(this.commercialeOn() ? "commerciale in copia" : "senza commerciale");
       return parts.join(" · ");
     },
@@ -366,7 +365,6 @@ document.addEventListener("alpine:init", () => {
         });
       });
       const mail = {};
-      if (!this.to.trim()) mail.to = "Indica un destinatario.";
       if (!this.sender.trim()) mail.sender = "Indica il mittente.";
       this.errors = errors;
       this.mailErrors = mail;
@@ -430,29 +428,6 @@ document.addEventListener("alpine:init", () => {
     dialogClosed() {
       document.body.classList.remove("has-dialog");
       this.previewCc = [];
-    },
-    async send() {
-      if (!this.subject.trim()) {
-        window.MW.toast("L'oggetto non può essere vuoto.", "danger");
-        return;
-      }
-      this.sending = true;
-      const form = new FormData();
-      form.append("payload", JSON.stringify({ ...this.payload(), subject: this.subject, html: window.MW.readFrame(this.$refs.frame) }));
-      files.forEach((list) => list.forEach((f) => form.append("allegati", f, f.name)));
-      const res = await window.MW.api("/api/mail/invio", { method: "POST", form });
-      this.sending = false;
-      if (!res.ok) {
-        window.MW.toast(res.message, "danger");
-        if (res.errors && Object.keys(res.errors).length) {
-          this.closePreview();
-          this.applyErrors(res);
-        }
-        return;
-      }
-      window.MW.toast(res.message);
-      this.closePreview();
-      this.reset();
     },
     restart() {
       const dirty = this.selected.length || this.to || this.customer;

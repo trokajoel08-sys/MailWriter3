@@ -109,6 +109,11 @@ async def test_preview_validation(logged):
     assert response.json()["ok"] is False
 
 
+async def test_preview_without_recipient(logged):
+    response = await logged.post("/api/mail/anteprima", json={**MAIL, "to": ""})
+    assert response.json()["ok"], response.text
+
+
 async def test_csrf_is_required(logged):
     del logged.headers["X-CSRF-Token"]
     response = await logged.post("/api/mail/anteprima", json=MAIL)

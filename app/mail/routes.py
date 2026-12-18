@@ -113,11 +113,12 @@ async def compose_page(request: Request, user: User = Depends(current_user), db:
 # --------------------------------------------------------------------------------------
 
 
-def check_addresses(data: MailRequest) -> None:
+def check_addresses(data: MailRequest, *, require_to: bool = True) -> None:
+    """L'anteprima non chiede il destinatario; se c'è, deve essere valido."""
     errors: dict[str, str] = {}
     if not EMAIL_RE.match(data.sender.strip()):
         errors["sender"] = "Mittente non valido."
-    if not EMAIL_RE.match(data.to.strip()):
+    if (require_to or data.to.strip()) and not EMAIL_RE.match(data.to.strip()):
         errors["to"] = "Indica un destinatario valido."
     bad = [a for a in split_addresses(data.cc) if not EMAIL_RE.match(a)]
     if bad:
@@ -151,7 +152,7 @@ def accepts_files(items: list[Item], action: str) -> bool:
 async def preview(request: Request, user: User = Depends(use_mail), db: AsyncSession = Depends(get_db)):
     try:
         data = MailRequest.model_validate(await request.json())
-        check_addresses(data)
+        check_addresses(data, require_to=False)
         items = await check_services(db, data)
     except ValidationError:
         return _error(MailError("Dati del modulo non leggibili: ricarica la pagina."))

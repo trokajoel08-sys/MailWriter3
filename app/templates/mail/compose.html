@@ -42,7 +42,7 @@
         </div>
 
         <div class="rcp-to combo" @click.outside="toOpen = false">
-          <label class="form-label required" for="mail-to">Destinatario</label>
+          <label class="form-label" for="mail-to">Destinatario</label>
           <input id="mail-to" type="email" class="form-control" autocomplete="off" placeholder="cliente@esempio.it"
                  :class="{ 'is-invalid': mailError('to') }" x-model="to" @input="suggestRecipients()"
                  @focus="openTo()" role="combobox" :aria-expanded="toOpen ? 'true' : 'false'" aria-controls="to-list">
@@ -54,13 +54,6 @@
             </template>
           </div>
           <div class="invalid-feedback" x-text="mailError('to')"></div>
-        </div>
-
-        <div class="rcp-from">
-          <label class="form-label required" for="mail-from">Mittente</label>
-          <input id="mail-from" type="email" class="form-control" x-model="sender"
-                 :class="{ 'is-invalid': mailError('sender') }">
-          <div class="invalid-feedback" x-text="mailError('sender')"></div>
         </div>
 
         <div class="rcp-cc">
@@ -76,6 +69,13 @@
               Segui la regola
             </button>
           </label>
+        </div>
+
+        <div class="rcp-from">
+          <label class="form-label required" for="mail-from">Mittente</label>
+          <input id="mail-from" type="email" class="form-control" x-model="sender"
+                 :class="{ 'is-invalid': mailError('sender') }">
+          <div class="invalid-feedback" x-text="mailError('sender')"></div>
         </div>
 
         <div class="rcp-domain">
@@ -240,12 +240,7 @@
         </div>
       </div>
       <footer class="preview-foot">
-        <span class="text-secondary small" x-show="!config.smtp_ready">SMTP non configurato: l'invio non è disponibile.</span>
-        <button type="button" class="btn btn-primary ms-auto" :disabled="sending || !config.smtp_ready" @click="send()">
-          <span class="spinner-border spinner-border-sm" x-show="sending" x-cloak></span>
-          <i class="ti ti-send" x-show="!sending" aria-hidden="true"></i>Invia email
-        </button>
-        <button type="button" class="btn btn-secondary" @click="closePreview()">Chiudi</button>
+        <button type="button" class="btn btn-secondary ms-auto" @click="closePreview()">Chiudi</button>
       </footer>
     </div>
   </dialog>
