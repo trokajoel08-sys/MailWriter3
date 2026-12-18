@@ -5,6 +5,10 @@ document.addEventListener("alpine:init", () => {
   const TOKEN_RE = /\{\{\s*([a-z][a-z0-9_]*)(?:\.([a-z][a-z0-9_]*))?\s*\}\}/g;
   const ATTR_RE = /^[a-z][a-z0-9_]*$/;
   const NO_VALUE_OPS = ["filled", "empty"];
+  const EXPERT_KEY = "mw-builder-expert";
+  const TYPE_NAMES = { select: "Elenco a scelta", textarea: "Testo lungo", file: "Allegati" };
+  const SIMPLE_SYSTEM = ["cliente", "dominio"];
+  const MAIL_WIDTH = 732;
 
   const escapeHtml = (text) =>
     String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -86,11 +90,12 @@ document.addEventListener("alpine:init", () => {
     previewErrors: [],
     previewTimer: null,
     previewSeq: 0,
+    expert: false,
 
     init() {
       const config = JSON.parse(document.getElementById("builder-config").textContent);
       this.config = config;
-      this.fieldTypes = config.field_types;
+      this.fieldTypes = config.field_types.map((t) => ({ key: t.key, label: TYPE_NAMES[t.key] || t.label }));
       this.widths = config.widths;
       this.visibility = config.visibility;
       this.operators = config.operators;
@@ -100,6 +105,14 @@ document.addEventListener("alpine:init", () => {
       this.sim.cliente = config.sample_system.cliente || "";
       this.sim.dominio = config.sample_system.dominio || "";
       this.sim.values = { note: "Aumento dello spazio della casella da 10 a 20 GB." };
+      try {
+        this.expert = window.localStorage.getItem(EXPERT_KEY) === "1";
+      } catch (e) {
+        this.expert = false;
+      }
+      this.seedSamples();
+      this.$nextTick(() => this.refreshPreview());
+      window.addEventListener("resize", () => this.fitLive());
       window.addEventListener("beforeunload", (event) => {
         if (this.dirty) {
           event.preventDefault();
@@ -116,6 +129,110 @@ document.addEventListener("alpine:init", () => {
 
     markDirty() {
       this.dirty = true;
+      this.schedulePreview();
+    },
+
+    // ------------------------------------------------------------------ modalità semplice
+    title() {
+      if (this.service.name.trim()) return this.service.name.trim();
+      return this.service.kind === "standard" ? "Nuovo servizio" : "Nuova comunicazione dedicata";
+    },
+
+    kindHint() {
+      return this.service.kind === "standard"
+        ? "Si sceglie in Scrivi email insieme ad altri servizi, con Attivazione, Modifica o Disdetta."
+        : "Un'email a sé, scritta da sola, senza operazione.";
+    },
+
+    setExpert(on) {
+      this.expert = on;
+      try {
+        window.localStorage.setItem(EXPERT_KEY, on ? "1" : "0");
+      } catch (e) {
+        // preferenza solo locale
+      }
+      if (!on) this.$nextTick(() => this.refreshPreview());
+    },
+
+    // L'email è larga 700px: nel pannello la rimpicciolisce invece di tagliarla
+    fitLive() {
+      const frame = this.$refs.liveFrame;
+      if (!frame || !frame.parentElement) return;
+      const room = frame.parentElement.clientWidth;
+      if (!room) return;
+      frame.style.width = MAIL_WIDTH + "px";
+      frame.style.zoom = String(Math.min(1, room / MAIL_WIDTH));
+    },
+
+    simpleTokens() {
+      const out = [];
+      this.fields.forEach((f) => {
+        if (f.type === "file" || !f.label.trim()) return;
+        out.push({ key: f.id, label: f.label.trim(), display: "{" + f.label.trim() + "}" });
+      });
+      this.systemVars
+        .filter((s) => SIMPLE_SYSTEM.indexOf(s.key) !== -1)
+        .forEach((s) => out.push({ key: "sys." + s.key, label: s.label, display: "{" + s.label + "}" }));
+      return out;
+    },
+
+    emailFields() {
+      return this.fields.filter((f) => f.type !== "file");
+    },
+
+    inEmail(field) {
+      return this.service.definition.blocks.some((b) => b.type === "row" && b.field === field.id);
+    },
+
+    rowFor(field) {
+      const block = newBlock("row", field.id);
+      if (field.type === "textarea") block.layout = "multiline";
+      return block;
+    },
+
+    // Inserisce la riga nella posizione che rispetta l'ordine dei campi
+    toggleInEmail(field, on) {
+      const d = this.service.definition;
+      if (!on) {
+        d.blocks = d.blocks.filter((b) => !(b.type === "row" && b.field === field.id));
+      } else if (!this.inEmail(field)) {
+        const order = d.fields.map((f) => f.id);
+        const mine = order.indexOf(field.id);
+        let at = d.blocks.length;
+        for (let i = 0; i < d.blocks.length; i += 1) {
+          const b = d.blocks[i];
+          if (b.type === "row" && order.indexOf(b.field) > mine) {
+            at = i;
+            break;
+          }
+        }
+        d.blocks.splice(at, 0, this.rowFor(field));
+      }
+      this.markDirty();
+    },
+
+    extraBlocks() {
+      return this.service.definition.blocks.filter((b) => b.type === "text" || !b.field || b.field.indexOf("sys.") === 0 || b.when.length).length;
+    },
+
+    extraBlocksNote() {
+      const n = this.extraBlocks();
+      return (n === 1 ? "C'è 1 riga personalizzata" : "Ci sono " + n + " righe personalizzate") + " (testi liberi o condizioni): si modificano in modalità esperto.";
+    },
+
+    moveField(index, step) {
+      const to = index + step;
+      if (to < 0 || to >= this.fields.length) return;
+      const moved = this.fields.splice(index, 1)[0];
+      this.fields.splice(to, 0, moved);
+      this.markDirty();
+    },
+
+    // Valore ed etichetta restano uguali, a meno che l'etichetta sia stata personalizzata
+    setOption(option, value) {
+      if (!option.label || option.label === option.value) option.label = value;
+      option.value = value;
+      this.markDirty();
     },
 
     // ------------------------------------------------------------------ riferimenti
@@ -267,10 +384,11 @@ document.addEventListener("alpine:init", () => {
     addField() {
       const field = newField();
       this.fields.push(field);
+      this.service.definition.blocks.push(this.rowFor(field));
       this.openField = null;
       this.markDirty();
       this.$nextTick(() => {
-        const inputs = this.$root.querySelectorAll(".field-row input.form-control");
+        const inputs = this.$root.querySelectorAll(this.expert ? ".field-row input.form-control" : ".sfield-row input.form-control");
         if (inputs.length) inputs[inputs.length - 1].focus();
       });
     },
@@ -313,6 +431,12 @@ document.addEventListener("alpine:init", () => {
         this.openField = field.id;
       }
       if (field.type === "textarea" && field.width === "auto") field.width = "full";
+      const d = this.service.definition;
+      if (field.type === "file") d.blocks = d.blocks.filter((b) => !(b.type === "row" && b.field === field.id));
+      d.blocks.forEach((b) => {
+        if (b.type === "row" && b.field === field.id) b.layout = field.type === "textarea" ? "multiline" : "inline";
+      });
+      this.sim.values[field.id] = this.sampleValue(field);
       this.markDirty();
     },
 
@@ -650,23 +774,32 @@ document.addEventListener("alpine:init", () => {
       });
     },
 
-    fillSample() {
-      const today = new Date().toISOString().slice(0, 10);
+    sampleValue(f) {
+      const label = f.label.toLowerCase();
+      const value = this.renderDefault(f.default);
+      if (value) return value;
+      if (f.type === "select") return f.options.length ? f.options[0].value : "";
+      if (f.type === "number") return String(Math.max(f.min || 0, 10));
+      if (f.type === "date") return new Date().toISOString().slice(0, 10);
+      if (f.type === "email") return "mario.rossi@" + (this.sim.dominio || "esempio.it");
+      if (f.type === "password") return window.MW.password();
+      if (label.indexOf("dominio") !== -1) return this.sim.dominio;
+      if (f.type === "textarea") return "Prima riga di prova\nSeconda riga di prova";
+      return f.placeholder || f.label || "Esempio";
+    },
+
+    // Dà un valore di esempio ai campi che non ne hanno ancora uno, così l'anteprima è sempre piena
+    seedSamples() {
       this.fields.forEach((f) => {
         if (f.type === "file") return;
-        const label = f.label.toLowerCase();
-        let value = this.renderDefault(f.default);
-        if (!value) {
-          if (f.type === "select") value = f.options.length ? f.options[0].value : "";
-          else if (f.type === "number") value = String(Math.max(f.min || 0, 10));
-          else if (f.type === "date") value = today;
-          else if (f.type === "email") value = "mario.rossi@" + (this.sim.dominio || "esempio.it");
-          else if (f.type === "password") value = window.MW.password();
-          else if (label.indexOf("dominio") !== -1) value = this.sim.dominio;
-          else if (f.type === "textarea") value = "Prima riga di prova\nSeconda riga di prova";
-          else value = f.placeholder || f.label;
-        }
-        this.sim.values[f.id] = value;
+        const current = this.sim.values[f.id];
+        if (current === undefined || current === "" || current === "Esempio") this.sim.values[f.id] = this.sampleValue(f);
+      });
+    },
+
+    fillSample() {
+      this.fields.forEach((f) => {
+        if (f.type !== "file") this.sim.values[f.id] = this.sampleValue(f);
       });
       this.schedulePreview();
     },
@@ -688,13 +821,16 @@ document.addEventListener("alpine:init", () => {
     },
 
     dialogClosed() {
-      clearTimeout(this.previewTimer);
+      this.schedulePreview();
     },
 
     schedulePreview() {
       clearTimeout(this.previewTimer);
       this.previewStatus = "Aggiornamento…";
-      this.previewTimer = setTimeout(() => this.refreshPreview(), 300);
+      this.previewTimer = setTimeout(() => {
+        this.seedSamples();
+        this.refreshPreview();
+      }, 350);
     },
 
     payload() {
@@ -725,7 +861,11 @@ document.addEventListener("alpine:init", () => {
       this.previewErrors = res.warnings || [];
       this.previewSubject = res.subject;
       this.previewStatus = "Aggiornata";
-      window.MW.writeFrame(this.$refs.frame, res.html);
+      if (this.$refs.dialog.open) window.MW.writeFrame(this.$refs.frame, res.html);
+      if (!this.expert) {
+        window.MW.writeFrame(this.$refs.liveFrame, res.html);
+        this.fitLive();
+      }
     },
 
     // ------------------------------------------------------------------ salvataggio
@@ -762,8 +902,10 @@ document.addEventListener("alpine:init", () => {
       this.service.name = res.name;
       this.service.definition = normalize(res.definition);
       this.sim.values = { note: this.sim.values.note || "" };
+      this.seedSamples();
       this.errors = [];
       this.dirty = false;
+      this.refreshPreview();
       window.MW.toast(res.message);
     },
 
