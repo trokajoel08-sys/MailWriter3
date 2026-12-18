@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
-# ---- 1. Asset Tabler (CSS, JS e font icone) scaricati da npm e serviti in locale, niente CDN ----
+# ---- 1. Asset Tabler, Alpine.js e font scaricati da npm e serviti in locale, niente CDN ----
 FROM node:22-alpine AS assets
 WORKDIR /build
 COPY docker/vendor-assets.sh ./
-RUN npm install --no-audit --no-fund --omit=dev @tabler/core@1.8.4 @tabler/icons-webfont@3.59.0 @fontsource-variable/inter@5.3.2 \
+RUN npm install --no-audit --no-fund --omit=dev @tabler/core@1.8.4 @tabler/icons-webfont@3.59.0 @fontsource-variable/inter@5.3.2 @alpinejs/csp@3.17.6 \
  && sh vendor-assets.sh node_modules /vendor
 
 # ---- 2. Dipendenze Python compilate in un virtualenv ----
@@ -20,7 +20,7 @@ RUN mkdir app && touch app/__init__.py \
 # ---- 3. Immagine finale ----
 FROM python:3.13-slim
 LABEL org.opencontainers.image.title="MailWriter3" \
-      org.opencontainers.image.description="Email servizi, magazzino e strumenti tecnici Opiquad"
+      org.opencontainers.image.description="Email dei servizi e strumenti tecnici Opiquad"
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/venv/bin:$PATH" \

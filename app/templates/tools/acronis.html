@@ -3,7 +3,7 @@
 {% block subtitle %}<p class="app-subtitle">Workload protetti e quote per cliente, letti in tempo reale da Acronis Cyber Protect Cloud.</p>{% endblock %}
 {% block content %}
 {% if not configured %}
-<div class="alert alert-warning" role="alert">Acronis non è configurato: servono ACRONIS_BASE_URL, ACRONIS_CLIENT_ID, ACRONIS_CLIENT_SECRET e ACRONIS_ROOT_TENANT_ID.</div>
+<div class="alert alert-warning" role="alert">Acronis non è configurato: servono ACRONIS_DATACENTER_URL, ACRONIS_CLIENT_ID, ACRONIS_CLIENT_SECRET e ACRONIS_ROOT_TENANT_ID.</div>
 {% endif %}
 <div class="tool-grid">
   <form method="get" class="panel p-3 tool-form">

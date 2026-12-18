@@ -1,7 +1,7 @@
 [project]
 name = "mailwriter3"
 version = "3.0.0"
-description = "MailWriter3: generatore email servizi, magazzino e utility interne (FastAPI + Tabler)"
+description = "MailWriter3: email dei servizi Opiquad e strumenti tecnici (FastAPI async + Tabler + Alpine.js)"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi==0.115.12",
@@ -13,6 +13,9 @@ dependencies = [
   "sqlalchemy==2.0.40",
   "alembic==1.15.2",
   "pymysql==1.1.1",
+  "aiomysql==0.3.2",
+  "aiosqlite==0.22.1",
+  "aiosmtplib==5.1.3",
   "cryptography==44.0.2",
   "pydantic==2.11.3",
   "pydantic-settings==2.9.1",
@@ -20,7 +23,6 @@ dependencies = [
   "bcrypt==4.3.0",
   "httpx==0.28.1",
   "pyotp==2.9.0",
-  "openpyxl==3.1.5",
 ]
 
 [project.optional-dependencies]
@@ -46,4 +48,4 @@ build-backend = "setuptools.build_meta"
 include = ["app*"]
 
 [tool.ruff.lint.per-file-ignores]
-"app/mail/catalog.py" = ["E501"]
+"app/mail/seed.py" = ["E501"]

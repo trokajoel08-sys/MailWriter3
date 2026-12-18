@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copia CSS, JS e font di Tabler e il font Inter da node_modules nella cartella servita dall'app.
+# Copia CSS, JS e font di Tabler, Alpine.js (build CSP) e il font Inter da node_modules nella cartella servita dall'app.
 # Uso: sh docker/vendor-assets.sh <node_modules> <destinazione>
 set -e
 SRC="${1:?percorso di node_modules}"
@@ -9,6 +9,10 @@ cp "$SRC/@tabler/core/dist/css/tabler.min.css" "$DEST/tabler/css/"
 cp "$SRC/@tabler/core/dist/js/tabler.min.js" "$DEST/tabler/js/"
 cp "$SRC/@tabler/icons-webfont/dist/tabler-icons.min.css" "$DEST/tabler-icons/"
 cp "$SRC"/@tabler/icons-webfont/dist/fonts/tabler-icons.*.woff2 "$DEST/tabler-icons/fonts/"
+
+# Alpine.js nella build CSP: funziona anche con una Content-Security-Policy senza unsafe-eval
+mkdir -p "$DEST/alpine"
+cp "$SRC/@alpinejs/csp/dist/cdn.min.js" "$DEST/alpine/alpine-csp.min.js"
 
 # Inter (variabile): solo i sottoinsiemi latin e latin-ext, servono all'italiano
 mkdir -p "$DEST/inter"

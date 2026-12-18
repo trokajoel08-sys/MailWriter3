@@ -6,8 +6,8 @@ wait_for_db() {
   tries=0
   until python - <<'PY'
 from sqlalchemy import create_engine, text
-from app.config import get_settings
-with create_engine(get_settings().sqlalchemy_url).connect() as conn:
+from app.core.config import get_settings
+with create_engine(get_settings().sync_database_url).connect() as conn:
     conn.execute(text("SELECT 1"))
 PY
   do
