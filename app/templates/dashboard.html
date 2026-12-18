@@ -49,7 +49,10 @@
 <div class="mw-auto-grid mb-4">
   <div>
     <div class="card h-100 mw-cq">
-      <div class="card-header"><h2 class="card-title">Servizi più comunicati</h2></div>
+      <div class="card-header">
+        <h2 class="card-title">Servizi più comunicati</h2>
+        <div class="card-actions">{% if user.has_permission('mailwriter2.manage_services') %}<a href="/admin/servizi" class="btn btn-sm">Tutti i servizi <i class="ti ti-arrow-right"></i></a>{% endif %}</div>
+      </div>
       <div class="card-body">
         {% set top = mail.top_services[0][1] if mail.top_services else 1 %}
         {% for name, count in mail.top_services %}
@@ -71,7 +74,10 @@
   </div>
   <div>
     <div class="card h-100 mw-cq">
-      <div class="card-header"><h2 class="card-title">Destinatari più frequenti</h2></div>
+      <div class="card-header">
+        <h2 class="card-title">Destinatari più frequenti</h2>
+        <div class="card-actions">{% if user.has_permission('mailwriter2.manage_recipients') %}<a href="/admin/destinatari" class="btn btn-sm">Tutti i destinatari <i class="ti ti-arrow-right"></i></a>{% endif %}</div>
+      </div>
       {% if mail.top_recipients %}
       <div class="table-responsive">
         <table class="table table-vcenter card-table">
@@ -91,19 +97,22 @@
 
 {% if magazzino %}
 <h2 class="mb-3">Magazzino</h2>
-<div class="card mb-4">
-  <div class="card-body">
-    <div class="datagrid">
-      {% for status, count in magazzino.status_counts %}
-        <div class="datagrid-item">
-          <div class="datagrid-title">{{ status | capitalize }}</div>
-          <div class="datagrid-content">
-            <a class="h3 m-0 text-reset" href="/magazzino/prodotti?status={{ status | urlencode }}">{{ count }}</a>
-          </div>
+{% set status_icons = {"disponibile": "ti-package", "usato": "ti-recycle", "assegnato": "ti-user-check",
+                       "venduto": "ti-receipt", "in manutenzione": "ti-tool", "dismesso": "ti-archive"} %}
+<div class="mw-auto-grid mw-stat-grid mb-4">
+  {% for status, count in magazzino.status_counts %}
+    <a class="card card-sm card-link mw-stat" href="/magazzino/prodotti?status={{ status | urlencode }}">
+      <div class="card-body">
+        <span class="avatar bg-{{ STATUS_BADGES.get(status, 'secondary') }} text-white">
+          <i class="ti {{ status_icons.get(status, 'ti-box') }}"></i>
+        </span>
+        <div>
+          <div class="mw-stat-value">{{ count }}</div>
+          <div class="text-secondary">{{ status | capitalize }}</div>
         </div>
-      {% endfor %}
-    </div>
-  </div>
+      </div>
+    </a>
+  {% endfor %}
 </div>
 
 <div class="row g-4 mb-4">
@@ -129,7 +138,10 @@
   </div>
   <div class="col-lg-7">
     <div class="card h-100 mw-cq">
-      <div class="card-header"><h2 class="card-title">Giacenza per modello</h2></div>
+      <div class="card-header">
+        <h2 class="card-title">Giacenza per modello</h2>
+        <div class="card-actions">{% if user.has_permission('magazzino.manage_products') %}<a href="/magazzino/prodotti" class="btn btn-sm">Tutti i prodotti <i class="ti ti-arrow-right"></i></a>{% endif %}</div>
+      </div>
       {% if magazzino.stock_by_model %}
       <div class="table-responsive" style="max-height: 22rem">
         <table class="table table-vcenter card-table table-sm">
@@ -180,7 +192,11 @@
 <div class="mw-auto-grid">
   <div>
     <div class="card h-100 mw-cq">
-      <div class="card-header"><h2 class="card-title">Noleggi in scadenza (30 giorni)</h2></div>
+      {% if magazzino.expiring_rentals %}<div class="card-status-start bg-orange"></div>{% endif %}
+      <div class="card-header">
+        <h2 class="card-title">Noleggi in scadenza (30 giorni)</h2>
+        <div class="card-actions">{% if user.has_permission('magazzino.manage_assignments') %}<a href="/magazzino/assegnazioni" class="btn btn-sm">Tutti i noleggi <i class="ti ti-arrow-right"></i></a>{% endif %}</div>
+      </div>
       {% if magazzino.expiring_rentals %}
       <div class="table-responsive">
         <table class="table table-vcenter card-table">
@@ -202,7 +218,11 @@
   </div>
   <div>
     <div class="card h-100 mw-cq">
-      <div class="card-header"><h2 class="card-title">Garanzie in scadenza (30 giorni)</h2></div>
+      {% if magazzino.expiring_warranties %}<div class="card-status-start bg-orange"></div>{% endif %}
+      <div class="card-header">
+        <h2 class="card-title">Garanzie in scadenza (30 giorni)</h2>
+        <div class="card-actions">{% if user.has_permission('magazzino.manage_warranties') %}<a href="/magazzino/garanzie" class="btn btn-sm">Tutte le garanzie <i class="ti ti-arrow-right"></i></a>{% endif %}</div>
+      </div>
       {% if magazzino.expiring_warranties %}
       <div class="table-responsive">
         <table class="table table-vcenter card-table">

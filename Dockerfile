@@ -4,7 +4,7 @@
 FROM node:22-alpine AS assets
 WORKDIR /build
 COPY docker/vendor-assets.sh ./
-RUN npm install --no-audit --no-fund --omit=dev @tabler/core@1.8.4 @tabler/icons-webfont@3.59.0 @fontsource-variable/inter@5.3.2 \
+RUN npm install --no-audit --no-fund --omit=dev @tabler/core@1.8.4 @tabler/icons-webfont@3.59.0 \
  && sh vendor-assets.sh node_modules /vendor
 
 # ---- 2. Dipendenze Python compilate in un virtualenv ----
