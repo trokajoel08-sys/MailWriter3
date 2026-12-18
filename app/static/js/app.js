@@ -1,126 +1,151 @@
-/* Helper comuni: richieste con token CSRF, conferme, piccoli comportamenti di pagina. */
+// Funzioni condivise dalle pagine: richieste con CSRF, avvisi, copia, password, tema.
 (function () {
   "use strict";
 
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || "";
 
-  /** fetch che invia sempre CSRF e chiede JSON; restituisce {ok, status, data}. */
-  async function request(url, options = {}) {
-    const headers = Object.assign(
-      { "X-CSRF-Token": csrf(), Accept: "application/json", "X-Requested-With": "fetch" },
-      options.headers || {}
-    );
+  async function api(url, { method = "GET", json, form } = {}) {
+    const headers = { "X-CSRF-Token": csrf(), Accept: "application/json" };
+    let body;
+    if (json !== undefined) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(json);
+    } else if (form) {
+      body = form;
+    }
     let response;
     try {
-      response = await fetch(url, Object.assign({ credentials: "same-origin" }, options, { headers }));
+      response = await fetch(url, { method, headers, body, credentials: "same-origin" });
     } catch (err) {
-      return { ok: false, status: 0, data: { message: "Connessione al server non riuscita. Riprova." } };
+      return { ok: false, status: 0, message: "Connessione non riuscita. Controlla la rete e riprova." };
     }
     let data = {};
     try {
       data = await response.json();
     } catch (err) {
-      data = { message: `Risposta inattesa dal server (${response.status}).` };
+      data = {};
     }
     if (response.status === 401) {
-      window.location.href = "/login";
+      window.location.href = "/login?next=" + encodeURIComponent(location.pathname);
     }
-    return { ok: response.ok && data.ok !== false, status: response.status, data };
+    if (!response.ok && data.ok === undefined) data.ok = false;
+    if (!data.message && !response.ok) data.message = "Richiesta non riuscita (" + response.status + ").";
+    return { status: response.status, ...data, ok: response.ok && data.ok !== false };
   }
 
-  function debounce(fn, wait = 250) {
-    let timer;
-    return (...args) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => fn(...args), wait);
-    };
-  }
-
-  function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  }
-
-  /** Mostra un avviso in cima al contenuto della pagina. */
-  function notify(message, category = "success") {
-    const container = document.querySelector(".page-body .container-xl");
-    if (!container) return;
+  function toast(message, kind = "success") {
+    const box = document.getElementById("app-toasts");
+    if (!box || !message) return;
     const el = document.createElement("div");
-    el.className = `alert alert-${category} alert-dismissible`;
-    el.setAttribute("role", "alert");
-    el.innerHTML = `<div>${escapeHtml(message)}</div><a class="btn-close" data-bs-dismiss="alert" aria-label="Chiudi"></a>`;
-    container.prepend(el);
-    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    el.className = "app-toast app-toast-" + kind;
+    el.setAttribute("role", kind === "danger" ? "alert" : "status");
+    const icon = document.createElement("i");
+    icon.className = "ti " + (kind === "danger" ? "ti-alert-triangle" : kind === "warning" ? "ti-info-circle" : "ti-check");
+    const text = document.createElement("span");
+    text.textContent = message;
+    el.append(icon, text);
+    box.append(el);
+    setTimeout(() => el.classList.add("is-leaving"), kind === "danger" ? 6000 : 3500);
+    setTimeout(() => el.remove(), kind === "danger" ? 6400 : 3900);
   }
 
-  // Tema chiaro/scuro: scelto dal menu utente, ricordato in questo browser
-  function applyThemeLabels() {
-    const dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
-    document.querySelectorAll("[data-theme-label]").forEach((el) => (el.textContent = dark ? "Tema chiaro" : "Tema scuro"));
-    document.querySelectorAll("[data-theme-icon]").forEach((el) => {
-      el.classList.toggle("ti-moon", !dark);
-      el.classList.toggle("ti-sun", dark);
-    });
-  }
-  document.addEventListener("click", (event) => {
-    if (!event.target.closest("[data-theme-toggle]")) return;
-    const root = document.documentElement;
-    const dark = root.getAttribute("data-bs-theme") !== "dark";
-    if (dark) root.setAttribute("data-bs-theme", "dark");
-    else root.removeAttribute("data-bs-theme");
+  async function copy(text) {
     try {
-      localStorage.setItem("mw-theme", dark ? "dark" : "light");
+      await navigator.clipboard.writeText(text);
+      toast("Copiato negli appunti");
     } catch (err) {
-      /* preferenza non salvabile: vale solo per questa pagina */
+      toast("Copia non riuscita: seleziona il testo e usa Ctrl+C", "warning");
     }
-    applyThemeLabels();
-  });
-  applyThemeLabels();
+  }
 
-  // Form distruttivi: chiedi conferma con il testo in data-confirm
-  document.addEventListener("submit", (event) => {
-    const form = event.target;
-    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
-      event.preventDefault();
+  // Password leggibile al telefono: niente caratteri ambigui (0/O, 1/l/I)
+  function password(length = 14) {
+    const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "!@#$%*?-_"];
+    const all = sets.join("");
+    const pick = (chars) => {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return chars[buf[0] % chars.length];
+    };
+    const out = sets.map(pick);
+    while (out.length < length) out.push(pick(all));
+    for (let i = out.length - 1; i > 0; i--) {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      const j = buf[0] % (i + 1);
+      [out[i], out[j]] = [out[j], out[i]];
     }
-  });
+    return out.join("");
+  }
 
-  // Selezione multipla nelle tabelle: [data-check-all] seleziona i checkbox [data-check-item]
-  document.addEventListener("change", (event) => {
-    const master = event.target.closest("[data-check-all]");
-    if (master) {
-      document.querySelectorAll(master.dataset.checkAll).forEach((box) => { box.checked = master.checked; });
-    }
-    const target = event.target.closest("[data-check-item], [data-check-all]");
-    if (target) {
-      const counter = document.querySelector("[data-selected-count]");
-      if (counter) {
-        const n = document.querySelectorAll("[data-check-item]:checked").length;
-        counter.textContent = n ? `${n} selezionati` : "";
-        document.querySelectorAll("[data-needs-selection]").forEach((el) => { el.disabled = n === 0; });
-      }
-    }
-  });
+  function uid(prefix) {
+    const chars = "abcdefghijkmnpqrstuvwxyz23456789";
+    const buf = new Uint32Array(4);
+    crypto.getRandomValues(buf);
+    return prefix + Array.from(buf, (n) => chars[n % chars.length]).join("");
+  }
 
-  // Select che inviano il form al cambio (filtri)
-  document.addEventListener("change", (event) => {
-    if (event.target.matches("[data-autosubmit]")) event.target.form.requestSubmit();
-  });
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
 
-  // Riempie un form di modifica da un bottone [data-fill='{"campo": "valore"}'] (form in linea, niente modali)
-  document.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-fill]");
-    if (!btn) return;
-    const form = document.querySelector(btn.dataset.fillTarget);
-    if (!form) return;
-    const values = JSON.parse(btn.dataset.fill);
-    Object.entries(values).forEach(([name, value]) => {
-      const field = form.elements[name];
-      if (field) field.value = value ?? "";
+  // Scrive l'HTML dell'email in un iframe e lo adatta all'altezza del contenuto
+  function writeFrame(frame, html, { editable = false } = {}) {
+    if (!frame) return;
+    const doc = frame.contentDocument;
+    doc.open();
+    doc.write(html || "<!doctype html><html><body></body></html>");
+    doc.close();
+    doc.designMode = editable ? "on" : "off";
+    const fit = () => {
+      const height = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
+      frame.style.height = height + 8 + "px";
+    };
+    fit();
+    doc.querySelectorAll("img").forEach((img) => img.addEventListener("load", fit));
+    if (editable) doc.addEventListener("input", fit);
+    setTimeout(fit, 150);
+  }
+
+  function readFrame(frame) {
+    const doc = frame?.contentDocument;
+    if (!doc) return "";
+    return "<!DOCTYPE html>" + doc.documentElement.outerHTML;
+  }
+
+  function initTheme() {
+    const root = document.documentElement;
+    const sync = () => {
+      const dark = root.getAttribute("data-bs-theme") === "dark";
+      document.querySelectorAll("[data-theme-icon]").forEach((i) => {
+        i.className = "ti " + (dark ? "ti-sun" : "ti-moon");
+      });
+    };
+    document.querySelectorAll("[data-theme-toggle]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const dark = root.getAttribute("data-bs-theme") !== "dark";
+        if (dark) root.setAttribute("data-bs-theme", "dark");
+        else root.removeAttribute("data-bs-theme");
+        try {
+          localStorage.setItem("mw-theme", dark ? "dark" : "light");
+        } catch (err) { /* preferenza non salvata */ }
+        sync();
+      })
+    );
+    sync();
+  }
+
+  // Conferma prima di inviare i form con data-confirm (eliminazioni)
+  function initConfirms() {
+    document.addEventListener("submit", (event) => {
+      const message = event.target.getAttribute?.("data-confirm");
+      if (message && !window.confirm(message)) event.preventDefault();
     });
-    form.querySelectorAll("[data-fill-label]").forEach((el) => { el.textContent = el.dataset.fillLabel; });
-    form.scrollIntoView({ behavior: "smooth", block: "center" });
-    form.querySelector("input:not([type=hidden]), textarea, select")?.focus({ preventScroll: true });
-  });
+  }
 
-  window.MW = { request, debounce, escapeHtml, notify, csrf };
+  window.MW = { api, toast, copy, password, uid, clone, writeFrame, readFrame };
+  document.addEventListener("DOMContentLoaded", () => {
+    initTheme();
+    initConfirms();
+  });
 })();

@@ -1,4 +1,4 @@
-"""Client verso i servizi esterni (SSO/gestionale Opiquad, Nextcloud, Acronis, Proxmox, SMTP)."""
+"""Client asincroni verso i servizi esterni: SSO e gestionale Opiquad, Nextcloud, Acronis, Proxmox, SMTP."""
 
 
 class IntegrationError(Exception):

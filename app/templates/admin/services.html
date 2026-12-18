@@ -1,74 +1,50 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import csrf with context %}
 {% block title %}Servizi email{% endblock %}
-{% block subtitle %}<div class="text-secondary mt-1">Moduli e testi usati da «Scrivi email». Trascina le righe per cambiare l'ordine nel modulo e nell'email.</div>{% endblock %}
+{% block subtitle %}<p class="app-subtitle">Campi del modulo e testo dell'email di ogni servizio. Trascina le righe per cambiare l'ordine in Scrivi email.</p>{% endblock %}
 {% block actions %}
-  {% if user.has_permission('mailwriter2.add_service') %}
-    <a href="/admin/servizi/nuovo" class="btn btn-primary"><i class="ti ti-plus"></i> Nuovo servizio</a>
-  {% endif %}
+{% if can_add %}
+<a href="/admin/servizi/nuovo?tipo=exclusive" class="btn"><i class="ti ti-message-plus" aria-hidden="true"></i>Nuova comunicazione</a>
+<a href="/admin/servizi/nuovo" class="btn btn-primary"><i class="ti ti-plus" aria-hidden="true"></i>Nuovo servizio</a>
+{% endif %}
 {% endblock %}
 {% block content %}
-{% for kind, title, hint in [('standard', 'Servizi', 'Combinabili tra loro in una sola email, per attivazione, modifica o disdetta.'), ('exclusive', 'Comunicazioni dedicate', 'Inviate da sole, con un modulo e un oggetto propri.')] %}
-<div class="card mb-4">
-  <div class="card-header">
-    <div>
-      <h2 class="card-title">{{ title }}</h2>
-      <div class="card-subtitle small text-secondary">{{ hint }}</div>
-    </div>
-  </div>
-  <div class="table-responsive">
-    <table class="table table-vcenter card-table">
-      <thead><tr><th class="w-1"></th><th>Nome</th><th>Campi</th><th>Stato</th><th></th></tr></thead>
-      <tbody data-sortable>
-      {% for svc in services if svc.kind == kind %}
-        <tr draggable="true" data-id="{{ svc.id }}">
-          <td class="text-secondary" style="cursor: grab" title="Trascina per riordinare"><i class="ti ti-grip-vertical"></i></td>
-          <td>
-            <a href="/admin/servizi/{{ svc.id }}" class="fw-medium">{{ svc.name }}</a>
-            <span class="d-block small text-secondary font-monospace">{{ svc.id }}{{ ' · predefinito' if svc.builtin }}</span>
-          </td>
-          <td class="text-secondary">{{ (svc.fields or []) | length }}</td>
-          <td>{% if svc.disabled %}<span class="badge bg-secondary-lt">Disattivato</span>{% else %}<span class="badge bg-green-lt">Attivo</span>{% endif %}</td>
-          <td class="text-end">
-            <form method="post" action="/admin/servizi/{{ svc.id }}/stato" class="d-inline">
-              {{ csrf() }}
-              <button class="btn btn-sm btn-ghost-secondary">{{ 'Attiva' if svc.disabled else 'Disattiva' }}</button>
-            </form>
-            <a href="/admin/servizi/{{ svc.id }}" class="btn btn-sm">Modifica</a>
-          </td>
-        </tr>
-      {% else %}
-        <tr><td colspan="5" class="text-secondary">Nessun servizio in questo gruppo.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+<script type="application/json" id="services-config">{{ services | tojson }}</script>
+<div class="services-page" x-data="servicesList">
+  <template x-for="group in groups" :key="group.kind">
+    <section class="panel table-panel services-group" :aria-label="group.title">
+      <header class="services-group-head">
+        <h2 class="panel-title" x-text="group.title"></h2>
+        <span class="pane-meta" x-text="group.meta"></span>
+      </header>
+      <ul class="services-list">
+        <template x-for="(s, index) in group.items" :key="s.id">
+          <li class="service-line" :class="{ 'is-off': s.disabled, 'is-drop': dropKind === group.kind && dropIndex === index }"
+              @dragover.prevent="dragOver(group.kind, index)" @drop.prevent="drop(group.kind, index)">
+            <span class="drag-handle" draggable="true" @dragstart="dragStart(group.kind, index, $event)" @dragend="dragEnd()" title="Trascina per spostare" aria-hidden="true"><i class="ti ti-grip-vertical"></i></span>
+            <a class="service-name" :href="'/admin/servizi/' + s.id">
+              <span x-text="s.name"></span>
+              <span class="service-meta" x-text="lineMeta(s)"></span>
+            </a>
+            <span class="badge" :class="s.commerciale_cc ? 'bg-green-lt' : 'bg-secondary-lt'" :title="s.commerciale_cc ? 'Copia al commerciale attiva' : 'Copia al commerciale spenta'"
+                  x-text="s.commerciale_cc ? 'CC commerciale' : 'Senza CC commerciale'"></span>
+            <label class="form-check form-switch m-0" :title="s.disabled ? 'Non compare in Scrivi email' : 'Compare in Scrivi email'">
+              <input type="checkbox" class="form-check-input" :checked="!s.disabled" @change="toggle(s, $event.target)" :aria-label="'Attivo: ' + s.name">
+              <span class="form-check-label" x-text="s.disabled ? 'Spento' : 'Attivo'"></span>
+            </label>
+            <div class="service-moves">
+              <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm" :disabled="index === 0" @click="move(group.kind, index, -1)" :aria-label="'Sposta su ' + s.name"><i class="ti ti-chevron-up"></i></button>
+              <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm" :disabled="index === group.items.length - 1" @click="move(group.kind, index, 1)" :aria-label="'Sposta giù ' + s.name"><i class="ti ti-chevron-down"></i></button>
+            </div>
+            <a class="btn btn-sm" :href="'/admin/servizi/' + s.id"><i class="ti ti-pencil" aria-hidden="true"></i>Modifica</a>
+          </li>
+        </template>
+      </ul>
+      <p class="pane-empty m-3" x-show="group.items.length === 0">Nessun elemento.</p>
+    </section>
+  </template>
 </div>
-{% endfor %}
 {% endblock %}
 {% block scripts %}
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-  let dragged = null;
-  document.querySelectorAll("[data-sortable]").forEach((body) => {
-    body.addEventListener("dragstart", (e) => { dragged = e.target.closest("tr"); dragged.classList.add("opacity-50"); });
-    body.addEventListener("dragend", async () => {
-      dragged.classList.remove("opacity-50");
-      dragged = null;
-      const order = [...document.querySelectorAll("[data-sortable] tr[data-id]")].map((tr) => tr.dataset.id);
-      const { ok, data } = await window.MW.request("/admin/servizi/ordine", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order }),
-      });
-      if (!ok) window.MW.notify(data.message || "Ordine non salvato.", "danger");
-    });
-    body.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      const over = e.target.closest("tr[data-id]");
-      if (!dragged || !over || over === dragged || over.parentElement !== dragged.parentElement) return;
-      const after = e.clientY > over.getBoundingClientRect().top + over.offsetHeight / 2;
-      over.parentElement.insertBefore(dragged, after ? over.nextSibling : over);
-    });
-  });
-});
-</script>
+<script src="/static/js/services.js" defer></script>
+<script src="/static/vendor/alpine/alpine-csp.min.js" defer></script>
 {% endblock %}

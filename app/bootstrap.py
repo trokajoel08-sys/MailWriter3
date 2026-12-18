@@ -1,28 +1,29 @@
-"""Operazioni idempotenti di primo avvio, eseguite dall'entrypoint dopo le migrazioni.
+"""Operazioni idempotenti di avvio, eseguite dopo le migrazioni.
 
-- crea l'utente amministratore se il database non ha utenti (ADMIN_USERNAME / ADMIN_PASSWORD);
-- aggiunge al catalogo i servizi email predefiniti mancanti, senza toccare quelli esistenti.
+- crea l'amministratore se il database non ha utenti (ADMIN_USERNAME / ADMIN_PASSWORD);
+- carica i 18 servizi e le 6 comunicazioni predefiniti che mancano.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
-from app.db import SessionLocal
-from app.mail.catalog import sync_builtin_services
+from app.core import db as database
+from app.core.config import get_settings
+from app.core.security import hash_password
+from app.mail.seed import seed_services
 from app.models import User
-from app.security import hash_password
 
 logger = logging.getLogger("mailwriter.bootstrap")
 
 
-def ensure_admin(db: Session) -> bool:
+async def ensure_admin(db: AsyncSession) -> bool:
     settings = get_settings()
-    if db.scalar(select(func.count()).select_from(User)):
+    if await db.scalar(select(func.count()).select_from(User)):
         return False
     if not settings.admin_password:
         logger.warning("Nessun utente nel database e ADMIN_PASSWORD non impostata: impossibile creare l'admin.")
@@ -30,26 +31,26 @@ def ensure_admin(db: Session) -> bool:
     db.add(
         User(
             username=settings.admin_username,
-            password_hash=hash_password(settings.admin_password),
+            password_hash=await hash_password(settings.admin_password),
             role="admin",
             permissions=[],
             sso_user=False,
             is_active=True,
         )
     )
-    db.commit()
+    await db.commit()
     logger.info("Creato l'utente amministratore '%s'.", settings.admin_username)
     return True
 
 
-def run() -> None:
-    with SessionLocal() as db:
-        ensure_admin(db)
-        added = sync_builtin_services(db)
-        if added:
-            logger.info("Servizi email predefiniti aggiunti o completati: %s", added)
+async def run() -> None:
+    async with database.SessionLocal() as db:
+        await ensure_admin(db)
+        changed = await seed_services(db)
+        if changed:
+            logger.info("Servizi predefiniti caricati o completati: %s", changed)
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=get_settings().log_level, format="%(levelname)s %(name)s: %(message)s")
-    run()
+    asyncio.run(run())

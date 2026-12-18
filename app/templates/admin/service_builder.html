@@ -1,0 +1,393 @@
+{% extends "base.html" %}
+{% block title %}{{ config.service.name or 'Nuovo servizio' }}{% endblock %}
+{% block body_class %}page-builder{% endblock %}
+{% block page %}
+<script type="application/json" id="builder-config">{{ config | tojson }}</script>
+<div class="builder" x-data="builder" @keydown.escape.window="closePreview()">
+  <div class="builder-bar">
+    <div class="app-container builder-bar-row">
+      <a href="/admin/servizi" class="btn btn-ghost-secondary btn-icon" aria-label="Torna ai servizi email"><i class="ti ti-arrow-left"></i></a>
+      <div class="bar-field bar-name">
+        <label class="form-label required" for="svc-name">Nome</label>
+        <input id="svc-name" class="form-control" x-model="service.name" placeholder="Es. Firewall gestito" @input="markDirty()">
+      </div>
+      <div class="bar-field">
+        <span class="form-label">Tipo</span>
+        <div class="segmented segmented-sm" role="radiogroup" aria-label="Tipo">
+          <button type="button" role="radio" :class="{ 'is-active': service.kind === 'standard' }" :disabled="service.id !== null"
+                  :aria-checked="service.kind === 'standard' ? 'true' : 'false'" @click="setKind('standard')">Servizio</button>
+          <button type="button" role="radio" :class="{ 'is-active': service.kind === 'exclusive' }" :disabled="service.id !== null"
+                  :aria-checked="service.kind === 'exclusive' ? 'true' : 'false'" @click="setKind('exclusive')">Comunicazione</button>
+        </div>
+      </div>
+      <div class="bar-field bar-heading">
+        <label class="form-label" for="svc-heading">Titolo sezione</label>
+        <input id="svc-heading" class="form-control" x-model="service.definition.heading" @input="markDirty()"
+               :placeholder="service.kind === 'standard' ? 'Vuoto: usa il nome' : 'Nessun titolo'">
+      </div>
+      <div class="bar-field">
+        <span class="form-label">Copia al commerciale</span>
+        <label class="cc-switch">
+          <input type="checkbox" class="form-check-input" x-model="service.definition.commerciale_cc" @change="markDirty()">
+          <span x-text="config.commerciale"></span>
+          <span class="badge" :class="service.definition.commerciale_cc ? 'bg-green-lt' : 'bg-secondary-lt'"
+                x-text="service.definition.commerciale_cc ? 'Attivo' : 'Spento'"></span>
+        </label>
+      </div>
+      <div class="bar-actions">
+        <span class="dirty-note" x-show="dirty" x-cloak>Modifiche non salvate</span>
+        <div class="dropdown" x-show="service.id !== null" x-cloak>
+          <button type="button" class="btn btn-ghost-secondary btn-icon" data-bs-toggle="dropdown" aria-label="Altre azioni"><i class="ti ti-dots"></i></button>
+          <div class="dropdown-menu dropdown-menu-end">
+            <button type="button" class="dropdown-item" x-show="config.can_reset" @click="resetBuiltin()"><i class="ti ti-restore dropdown-item-icon"></i>Ripristina testi originali</button>
+            <button type="button" class="dropdown-item text-danger" x-show="!service.builtin" @click="remove()"><i class="ti ti-trash dropdown-item-icon"></i>Elimina servizio</button>
+          </div>
+        </div>
+        <button type="button" class="btn" @click="openPreview()"><i class="ti ti-eye" aria-hidden="true"></i>Anteprima email</button>
+        <button type="button" class="btn btn-primary" :disabled="saving" @click="save()">
+          <span class="spinner-border spinner-border-sm" x-show="saving" x-cloak></span>
+          <i class="ti ti-device-floppy" x-show="!saving" aria-hidden="true"></i>Salva servizio</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-container builder-body">
+    <div class="alert alert-danger" role="alert" x-show="errors.length" x-cloak>
+      <div class="fw-semibold mb-1" x-text="errorTitle"></div>
+      <ul class="mb-0 ps-3"><template x-for="e in errors" :key="e"><li x-text="e"></li></template></ul>
+    </div>
+
+    <div class="builder-grid">
+      <!-- ============================================================ campi -->
+      <section class="panel builder-pane" aria-labelledby="fields-title">
+        <header class="pane-head">
+          <h2 class="panel-title" id="fields-title">Campi del modulo</h2>
+          <span class="pane-meta" x-text="fieldsCount()"></span>
+        </header>
+        <div class="field-rows">
+          <div class="field-rows-head" x-show="service.definition.fields.length" aria-hidden="true">
+            <span></span><span>Etichetta</span><span>Tipo</span><span>Larghezza</span><span>Obbl.</span><span></span>
+          </div>
+          <template x-for="(field, index) in service.definition.fields" :key="field.id">
+            <div class="field-item" :class="{ 'is-open': openField === field.id, 'is-drop': dropIndex === index && dragList === 'fields' }"
+                 @dragover.prevent="dragOver('fields', index)" @drop.prevent="drop('fields', index)">
+              <div class="field-row">
+                <span class="drag-handle" draggable="true" @dragstart="dragStart('fields', index, $event)" @dragend="dragEnd()"
+                      title="Trascina per spostare" aria-hidden="true"><i class="ti ti-grip-vertical"></i></span>
+                <input class="form-control form-control-sm" x-model="field.label" @input="markDirty()" placeholder="Etichetta"
+                       :aria-label="'Etichetta campo ' + (index + 1)">
+                <select class="form-select form-select-sm" x-model="field.type" @change="changeType(field)" aria-label="Tipo">
+                  <template x-for="t in fieldTypes" :key="t.key"><option :value="t.key" x-text="t.label" :selected="t.key === field.type"></option></template>
+                </select>
+                <select class="form-select form-select-sm" x-model="field.width" @change="markDirty()" aria-label="Larghezza">
+                  <template x-for="w in widths" :key="w.key"><option :value="w.key" x-text="w.label" :selected="w.key === field.width"></option></template>
+                </select>
+                <label class="row-check" title="Obbligatorio"><input type="checkbox" class="form-check-input" x-model="field.required" @change="markDirty()" aria-label="Obbligatorio"></label>
+                <div class="row-actions">
+                  <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm" :class="{ active: openField === field.id }"
+                          @click="toggleField(field.id)" :aria-expanded="openField === field.id ? 'true' : 'false'" aria-label="Impostazioni campo">
+                    <i class="ti ti-settings"></i></button>
+                  <button type="button" class="btn btn-ghost-danger btn-icon btn-sm" @click="removeField(index)" aria-label="Rimuovi campo">
+                    <i class="ti ti-trash"></i></button>
+                </div>
+              </div>
+              <div class="field-drawer" x-show="openField === field.id" x-cloak>
+                <div class="drawer-grid">
+                  <label class="drawer-cell"><span class="form-label">Placeholder</span>
+                    <input class="form-control form-control-sm" x-model="field.placeholder" @input="markDirty()"></label>
+                  <label class="drawer-cell"><span class="form-label">Valore predefinito</span>
+                    <input class="form-control form-control-sm" x-model="field.default" @input="markDirty()"></label>
+                  <label class="drawer-cell drawer-wide"><span class="form-label">Aiuto sotto il campo</span>
+                    <input class="form-control form-control-sm" x-model="field.help" @input="markDirty()"></label>
+                  <template x-if="field.type === 'number'">
+                    <div class="drawer-cell drawer-pair">
+                      <label><span class="form-label">Unità</span><input class="form-control form-control-sm" x-model="field.unit" placeholder="GB, W, …" @input="markDirty()"></label>
+                      <label><span class="form-label">Minimo</span><input class="form-control form-control-sm" type="number" :value="field.min" @input="setMin(field, $event.target.value)"></label>
+                    </div>
+                  </template>
+                </div>
+
+                <template x-if="field.type === 'select'">
+                  <div class="drawer-block">
+                    <div class="drawer-block-head"><span class="form-label mb-0">Opzioni</span>
+                      <span class="form-hint m-0">Attributi facoltativi, es. ip_www=212.78.2.71; ip_db=172.25.0.14</span></div>
+                    <template x-for="(opt, oi) in field.options" :key="field.id + '-' + oi">
+                      <div class="option-row">
+                        <input class="form-control form-control-sm" x-model="opt.value" placeholder="Valore nell'email" @input="markDirty()" aria-label="Valore">
+                        <input class="form-control form-control-sm" x-model="opt.label" placeholder="Etichetta nel menu" @input="markDirty()" aria-label="Etichetta">
+                        <input class="form-control form-control-sm font-monospace" :value="attrsText(opt)" @change="setAttrs(opt, $event.target.value)" placeholder="chiave=valore" aria-label="Attributi">
+                        <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm" @click="removeOption(field, oi)" aria-label="Rimuovi opzione"><i class="ti ti-x"></i></button>
+                      </div>
+                    </template>
+                    <button type="button" class="btn btn-sm btn-ghost-primary" @click="addOption(field)"><i class="ti ti-plus" aria-hidden="true"></i>Aggiungi opzione</button>
+                  </div>
+                </template>
+
+                <div class="drawer-block">
+                  <label class="form-check form-switch mb-2">
+                    <input type="checkbox" class="form-check-input" :checked="field.show_if !== null" @change="toggleShowIf(field, $event.target.checked)">
+                    <span class="form-check-label">Mostra solo se</span>
+                  </label>
+                  <template x-if="field.show_if !== null">
+                    <div class="condition-row">
+                      <select class="form-select form-select-sm" x-model="field.show_if.field" @change="markDirty()" aria-label="Campo">
+                        <template x-for="ref in conditionRefs(field.id)" :key="ref.key"><option :value="ref.key" x-text="ref.label" :selected="ref.key === field.show_if.field"></option></template>
+                      </select>
+                      <select class="form-select form-select-sm" x-model="field.show_if.op" @change="markDirty()" aria-label="Condizione">
+                        <template x-for="o in operators" :key="o.key"><option :value="o.key" x-text="o.label" :selected="o.key === field.show_if.op"></option></template>
+                      </select>
+                      <input class="form-control form-control-sm" x-show="needsValue(field.show_if)" x-model="field.show_if.value" @input="markDirty()" placeholder="Valore" aria-label="Valore">
+                    </div>
+                  </template>
+                </div>
+                <div class="drawer-foot">ID interno <code x-text="field.id"></code> · resta lo stesso anche se cambi l'etichetta</div>
+              </div>
+            </div>
+          </template>
+          <div class="pane-empty" x-show="service.definition.fields.length === 0">Nessun campo. Aggiungi il primo dato da chiedere all'operatore.</div>
+        </div>
+        <button type="button" class="btn btn-ghost-primary mt-2" @click="addField()"><i class="ti ti-plus" aria-hidden="true"></i>Aggiungi campo</button>
+      </section>
+
+      <!-- ============================================================ email -->
+      <section class="panel builder-pane" aria-labelledby="email-title">
+        <header class="pane-head">
+          <h2 class="panel-title" id="email-title">Email</h2>
+          <div class="segmented segmented-sm ms-auto" role="tablist">
+            <button type="button" role="tab" :class="{ 'is-active': tab === 'visual' }" :aria-selected="tab === 'visual' ? 'true' : 'false'" @click="setTab('visual')">Editor visuale</button>
+            <button type="button" role="tab" :class="{ 'is-active': tab === 'code' }" :aria-selected="tab === 'code' ? 'true' : 'false'" @click="showCode()">Codice generato / Avanzato</button>
+          </div>
+        </header>
+
+        <div x-show="tab === 'visual'">
+          <div class="alert alert-warning" x-show="service.definition.advanced.enabled" x-cloak>
+            La modalità avanzata è attiva: l'email usa il codice scritto a mano e queste impostazioni sono ignorate.
+            <button type="button" class="btn btn-sm ms-2" @click="setAdvanced(false)">Torna all'editor visuale</button>
+          </div>
+
+          <div class="email-section">
+            <div class="token-editor">
+              <div class="token-head">
+                <label class="form-label mb-0" for="svc-subject">Oggetto</label>
+                <span class="form-hint m-0" x-text="subjectHint()"></span>
+                <div class="dropdown ms-auto">
+                  <button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown"><i class="ti ti-braces" aria-hidden="true"></i>Variabile</button>
+                  <div class="dropdown-menu dropdown-menu-end token-menu">
+                    <template x-for="t in tokenChoices()" :key="t.key"><button type="button" class="dropdown-item" @click="insertToken($event, t.display)" x-text="t.label"></button></template>
+                  </div>
+                </div>
+              </div>
+              <input id="svc-subject" class="form-control token-input" x-effect="paint($el, service.definition.subject)"
+                     @input="setText(service.definition, 'subject', $el.value)" placeholder="Es. Attivazione {Dominio}">
+            </div>
+            <template x-for="(rule, ri) in service.definition.subject_rules" :key="'rule' + ri">
+              <div class="subject-rule">
+                <span class="rule-label">Se</span>
+                <select class="form-select form-select-sm" x-model="rule.when[0].field" @change="markDirty()" aria-label="Campo">
+                  <template x-for="ref in conditionRefs('')" :key="ref.key"><option :value="ref.key" x-text="ref.label" :selected="ref.key === rule.when[0].field"></option></template>
+                </select>
+                <select class="form-select form-select-sm" x-model="rule.when[0].op" @change="markDirty()" aria-label="Condizione">
+                  <template x-for="o in operators" :key="o.key"><option :value="o.key" x-text="o.label" :selected="o.key === rule.when[0].op"></option></template>
+                </select>
+                <input class="form-control form-control-sm" x-show="needsValue(rule.when[0])" x-model="rule.when[0].value" @input="markDirty()" placeholder="Valore" aria-label="Valore">
+                <div class="token-editor rule-text">
+                  <input class="form-control form-control-sm token-input" x-effect="paint($el, rule.text)" @input="setText(rule, 'text', $el.value)" placeholder="Oggetto" aria-label="Oggetto alternativo">
+                </div>
+                <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm" @click="removeRule(ri)" aria-label="Rimuovi variante"><i class="ti ti-x"></i></button>
+              </div>
+            </template>
+            <button type="button" class="btn btn-sm btn-ghost-secondary" @click="addRule()" x-show="service.definition.fields.length"><i class="ti ti-git-branch" aria-hidden="true"></i>Oggetto diverso se…</button>
+          </div>
+
+          <div class="email-section token-editor">
+            <div class="token-head">
+              <label class="form-label mb-0" for="svc-intro">Testo introduttivo</label>
+              <div class="dropdown ms-auto">
+                <button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown"><i class="ti ti-braces" aria-hidden="true"></i>Variabile</button>
+                <div class="dropdown-menu dropdown-menu-end token-menu">
+                  <template x-for="t in tokenChoices()" :key="t.key"><button type="button" class="dropdown-item" @click="insertToken($event, t.display)" x-text="t.label"></button></template>
+                </div>
+              </div>
+            </div>
+            <textarea id="svc-intro" class="form-control token-input" rows="2" x-effect="paint($el, service.definition.intro)"
+                      @input="setText(service.definition, 'intro', $el.value)" placeholder="Una frase che descrive il servizio"></textarea>
+            <div class="form-hint">**grassetto**, i link diventano cliccabili, una riga vuota separa i paragrafi</div>
+          </div>
+
+          <div class="email-section">
+            <div class="blocks-head">
+              <span class="form-label mb-0">Contenuto</span>
+              <button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" @click="syncFields()" title="Aggiunge una riga per ogni campo non ancora usato e toglie quelle dei campi rimossi">
+                <i class="ti ti-arrows-exchange" aria-hidden="true"></i>Sincronizza tutti i campi</button>
+            </div>
+            <div class="blocks">
+              <template x-for="(block, index) in service.definition.blocks" :key="block.id">
+                <div class="block" :class="{ 'is-drop': dropIndex === index && dragList === 'blocks', 'is-text': block.type === 'text' }"
+                     @dragover.prevent="dragOver('blocks', index)" @drop.prevent="drop('blocks', index)">
+                  <span class="drag-handle" draggable="true" @dragstart="dragStart('blocks', index, $event)" @dragend="dragEnd()" title="Trascina per spostare" aria-hidden="true"><i class="ti ti-grip-vertical"></i></span>
+                  <div class="block-body">
+                    <template x-if="block.type === 'row'">
+                      <div class="block-row">
+                        <select class="form-select form-select-sm" x-model="block.field" @change="pickRowField(block)" aria-label="Campo">
+                          <option value="">Scegli il campo</option>
+                          <template x-for="ref in rowRefs()" :key="ref.key"><option :value="ref.key" x-text="ref.label" :selected="ref.key === block.field"></option></template>
+                        </select>
+                        <input class="form-control form-control-sm" x-model="block.label" @input="markDirty()" :placeholder="rowLabelPlaceholder(block)" :disabled="!block.show_label" aria-label="Etichetta nell'email">
+                        <select class="form-select form-select-sm" x-model="block.visibility" @change="markDirty()" aria-label="Visibilità">
+                          <template x-for="v in visibility" :key="v.key"><option :value="v.key" x-text="v.label" :selected="v.key === block.visibility"></option></template>
+                        </select>
+                        <div class="segmented segmented-sm" role="radiogroup" aria-label="Impaginazione">
+                          <button type="button" :class="{ 'is-active': block.layout === 'inline' }" @click="setLayout(block, 'inline')" title="Valore sulla stessa riga">In linea</button>
+                          <button type="button" :class="{ 'is-active': block.layout === 'multiline' }" @click="setLayout(block, 'multiline')" title="Valore a capo, per testi lunghi">A capo</button>
+                        </div>
+                      </div>
+                    </template>
+                    <template x-if="block.type === 'text'">
+                      <div class="token-editor">
+                        <textarea class="form-control form-control-sm token-input" rows="2" x-effect="paint($el, block.text)"
+                                  @input="setText(block, 'text', $el.value)" placeholder="Testo libero, con {Variabili}" aria-label="Testo"></textarea>
+                      </div>
+                    </template>
+                    <div class="block-extra" x-show="openBlock === block.id" x-cloak>
+                      <template x-if="block.type === 'row'">
+                        <div class="extra-grid">
+                          <label class="form-check mb-0"><input type="checkbox" class="form-check-input" x-model="block.show_label" @change="markDirty()"><span class="form-check-label">Mostra etichetta</span></label>
+                          <label class="token-editor extra-suffix"><span class="form-label">Dopo il valore</span>
+                            <input class="form-control form-control-sm token-input" x-effect="paint($el, block.suffix)" @input="setText(block, 'suffix', $el.value)" placeholder="Es. {Unità banda}"></label>
+                        </div>
+                      </template>
+                      <div class="extra-conditions">
+                        <span class="form-label mb-1">Mostra solo se (tutte vere)</span>
+                        <template x-for="(cond, ci) in block.when" :key="block.id + 'c' + ci">
+                          <div class="condition-row">
+                            <select class="form-select form-select-sm" x-model="cond.field" @change="markDirty()" aria-label="Campo">
+                              <template x-for="ref in conditionRefs('')" :key="ref.key"><option :value="ref.key" x-text="ref.label" :selected="ref.key === cond.field"></option></template>
+                            </select>
+                            <select class="form-select form-select-sm" x-model="cond.op" @change="markDirty()" aria-label="Condizione">
+                              <template x-for="o in operators" :key="o.key"><option :value="o.key" x-text="o.label" :selected="o.key === cond.op"></option></template>
+                            </select>
+                            <input class="form-control form-control-sm" x-show="needsValue(cond)" x-model="cond.value" @input="markDirty()" placeholder="Valore" aria-label="Valore">
+                            <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm" @click="removeCondition(block, ci)" aria-label="Rimuovi condizione"><i class="ti ti-x"></i></button>
+                          </div>
+                        </template>
+                        <button type="button" class="btn btn-sm btn-ghost-secondary" @click="addCondition(block)" x-show="service.definition.fields.length"><i class="ti ti-plus" aria-hidden="true"></i>Condizione</button>
+                      </div>
+                    </div>
+                    <div class="block-tags" x-show="block.when.length && openBlock !== block.id" x-cloak>
+                      <span class="badge bg-azure-lt" x-text="conditionSummary(block)"></span>
+                    </div>
+                  </div>
+                  <div class="row-actions">
+                    <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm" :class="{ active: openBlock === block.id }" @click="toggleBlock(block.id)" aria-label="Opzioni blocco"><i class="ti ti-adjustments"></i></button>
+                    <button type="button" class="btn btn-ghost-danger btn-icon btn-sm" @click="removeBlock(index)" aria-label="Rimuovi blocco"><i class="ti ti-trash"></i></button>
+                  </div>
+                </div>
+              </template>
+              <div class="pane-empty" x-show="service.definition.blocks.length === 0">L'email ha solo titolo e testo introduttivo. Aggiungi righe con i campi o testi liberi.</div>
+            </div>
+            <div class="btn-list mt-2">
+              <button type="button" class="btn btn-sm" @click="addBlock('row')"><i class="ti ti-list-details" aria-hidden="true"></i>Riga con campo</button>
+              <button type="button" class="btn btn-sm" @click="addBlock('text')"><i class="ti ti-align-left" aria-hidden="true"></i>Testo</button>
+            </div>
+          </div>
+
+          <details class="email-section email-frame-texts">
+            <summary>Apertura e chiusura dell'email</summary>
+            <div class="row g-3 mt-1">
+              <label class="col-md-6"><span class="form-label">Saluto iniziale</span>
+                <textarea class="form-control form-control-sm" rows="3" x-model="service.definition.greeting" @input="markDirty()" placeholder="Vuoto: saluto standard dell'operazione"></textarea></label>
+              <label class="col-md-6"><span class="form-label">Frase prima dei contatti di supporto</span>
+                <textarea class="form-control form-control-sm" rows="3" x-model="service.definition.closing" @input="markDirty()" placeholder="Vuoto: frase standard"></textarea></label>
+            </div>
+          </details>
+        </div>
+
+        <div x-show="tab === 'code'" x-cloak>
+          <label class="form-check form-switch mb-2">
+            <input type="checkbox" class="form-check-input" :checked="service.definition.advanced.enabled" @change="setAdvanced($event.target.checked, $event.target)">
+            <span class="form-check-label">Usa il codice scritto a mano (modalità avanzata)</span>
+          </label>
+          <p class="form-hint mb-3" x-show="!service.definition.advanced.enabled">Questo è il codice che il motore genera dall'editor visuale, in sola lettura. Attiva la modalità avanzata solo se serve qualcosa che l'editor non permette.</p>
+          <p class="form-hint mb-3" x-show="service.definition.advanced.enabled" x-cloak>Jinja in sandbox. Ogni campo è disponibile con il suo ID interno, ad esempio <code x-text="exampleToken()"></code>; filtri <code>nl2br</code>, <code>data_it</code>, <code>numero</code>.</p>
+          <template x-if="service.definition.advanced.enabled">
+            <div class="d-grid gap-3">
+              <label><span class="form-label">Oggetto</span>
+                <input class="form-control font-monospace" x-model="service.definition.advanced.subject" @input="markDirty()" placeholder="Vuoto: usa l'oggetto dell'editor visuale"></label>
+              <label><span class="form-label">Corpo</span>
+                <textarea class="form-control font-monospace code-area" rows="18" x-model="service.definition.advanced.body" @input="markDirty()" spellcheck="false"></textarea></label>
+            </div>
+          </template>
+          <pre class="code-view" x-show="!service.definition.advanced.enabled" x-text="generatedCode"></pre>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ============================================================ anteprima a schermo intero -->
+  <dialog class="sim-dialog" x-ref="dialog" @close="dialogClosed()" aria-labelledby="sim-title">
+    <div class="sim-shell">
+      <header class="sim-head">
+        <h2 class="preview-title" id="sim-title">Anteprima: <span x-text="service.name || 'nuovo servizio'"></span></h2>
+        <span class="sim-status" x-text="previewStatus"></span>
+        <button type="button" class="btn btn-ghost-secondary btn-icon ms-auto" @click="closePreview()" aria-label="Chiudi"><i class="ti ti-x"></i></button>
+      </header>
+      <div class="sim-body">
+        <aside class="sim-data" @input="schedulePreview()" @change="schedulePreview()">
+          <h3 class="sim-section">Dati di prova</h3>
+          <template x-if="service.kind === 'standard'">
+            <div class="mb-3">
+              <span class="form-label">Operazione</span>
+              <div class="segmented segmented-sm">
+                <template x-for="a in actions" :key="a.key">
+                  <button type="button" :class="{ 'is-active': sim.action === a.key }" @click="setSimAction(a.key)" x-text="a.label"></button>
+                </template>
+              </div>
+            </div>
+          </template>
+          <div class="row g-2 mb-3">
+            <label class="col-6"><span class="form-label">Cliente</span><input class="form-control form-control-sm" x-model="sim.cliente"></label>
+            <label class="col-6"><span class="form-label">Dominio principale</span><input class="form-control form-control-sm" x-model="sim.dominio"></label>
+          </div>
+          <template x-if="service.kind === 'standard' && sim.action !== 'attivazione'">
+            <label class="d-block"><span class="form-label">Note su modifica o disdetta</span>
+              <textarea class="form-control form-control-sm" rows="4" x-model="sim.values.note"></textarea></label>
+          </template>
+          <template x-if="service.kind === 'exclusive' || sim.action === 'attivazione'">
+            <div class="d-grid gap-2">
+              <template x-for="field in simFields()" :key="'sim' + field.id">
+                <label class="d-block">
+                  <span class="form-label" x-text="field.label"></span>
+                  <template x-if="field.type === 'select'">
+                    <select class="form-select form-select-sm" x-model="sim.values[field.id]">
+                      <option value="">—</option>
+                      <template x-for="opt in field.options" :key="opt.value"><option :value="opt.value" x-text="opt.label || opt.value" :selected="opt.value === sim.values[field.id]"></option></template>
+                    </select>
+                  </template>
+                  <template x-if="field.type === 'textarea'">
+                    <textarea class="form-control form-control-sm" rows="3" x-model="sim.values[field.id]"></textarea>
+                  </template>
+                  <template x-if="field.type !== 'select' && field.type !== 'textarea'">
+                    <input class="form-control form-control-sm" :type="simInputType(field)" x-model="sim.values[field.id]">
+                  </template>
+                </label>
+              </template>
+            </div>
+          </template>
+          <button type="button" class="btn btn-sm btn-ghost-secondary mt-3" @click="fillSample()"><i class="ti ti-sparkles" aria-hidden="true"></i>Riempi con dati di esempio</button>
+        </aside>
+        <div class="sim-mail">
+          <div class="sim-subject"><span>Oggetto</span><strong x-text="previewSubject"></strong></div>
+          <div class="alert alert-danger" x-show="previewErrors.length" x-cloak>
+            <template x-for="e in previewErrors" :key="e"><div x-text="e"></div></template>
+          </div>
+          <iframe class="preview-frame" x-ref="frame" title="Anteprima dell'email"></iframe>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/builder.js" defer></script>
+<script src="/static/vendor/alpine/alpine-csp.min.js" defer></script>
+{% endblock %}

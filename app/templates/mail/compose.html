@@ -1,176 +1,261 @@
 {% extends "base.html" %}
 {% block title %}Scrivi email{% endblock %}
-{% block subtitle %}<div class="text-secondary mt-1">Compila i servizi, controlla l'anteprima e invia al cliente.</div>{% endblock %}
-{% block actions %}
-  <button type="button" class="btn btn-ghost-secondary" id="reset-form"><i class="ti ti-eraser"></i> Ricomincia</button>
-{% endblock %}
-{% macro tile_title(svc) %}{% if (svc.name | short_name) != svc.name %} title="{{ svc.name }}"{% endif %}{% endmacro %}
-{% block content %}
-{% if not smtp_ready %}
-  <div class="alert alert-warning">
-    Il server di posta non è configurato (variabile <code>SMTP_HOST</code>): puoi preparare l'anteprima ma non inviare.
-  </div>
-{% endif %}
+{% block body_class %}page-compose{% endblock %}
+{% block page %}
+<script type="application/json" id="compose-config">{{ config | tojson }}</script>
+<div class="compose" x-data="compose" @keydown.escape.window="closePreview()">
+  <div class="app-container compose-main">
+    {% include "partials/flashes.html" %}
 
-<div class="compose-grid compose" id="compose"
-     data-services="{{ services_json }}" data-note-field="{{ note_field_json }}"
-     data-smtp="{{ 'true' if smtp_ready else 'false' }}">
-  <div class="compose-form">
-    <form id="compose-form" novalidate autocomplete="off">
-      <!-- 1. Destinatari -->
-      <div class="card mb-3">
-        <div class="card-header"><h2 class="card-title"><span class="step-number">1</span> Destinatari</h2></div>
-        <div class="card-body">
-          {% if opiquad_enabled %}
-          <div class="mb-3 position-relative">
-            <label class="form-label" for="customer-search">Cerca il cliente nel gestionale</label>
-            <div class="input-icon">
-              <span class="input-icon-addon"><i class="ti ti-search"></i></span>
-              <input class="form-control" id="customer-search" placeholder="Ragione sociale, almeno 3 lettere" autocomplete="off">
-            </div>
-            <div class="dropdown-menu w-100 search-results" id="customer-results"></div>
-            <div class="form-hint" id="customer-picked"></div>
-            <div class="d-flex flex-wrap gap-2 mt-2" id="customer-emails"></div>
-          </div>
-          {% endif %}
-          <div class="row g-3">
-            <div class="col-md-6">
-              <label class="form-label required" for="recipient">Destinatario</label>
-              <input class="form-control" id="recipient" name="recipient" type="email" list="recipient-suggestions"
-                     placeholder="cliente@azienda.it" required>
-              <datalist id="recipient-suggestions"></datalist>
-              <div class="invalid-feedback" data-error-for="_mail.recipient"></div>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label required" for="sender">Mittente</label>
-              <input class="form-control" id="sender" name="sender" type="email" value="{{ default_sender }}" required>
-              <div class="invalid-feedback" data-error-for="_mail.sender"></div>
-            </div>
-            <div class="col-12">
-              <label class="form-label" for="cc">Copia conoscenza (CC)</label>
-              <input class="form-control" id="cc" name="cc" placeholder="Altri indirizzi, separati da una virgola">
-              <div class="invalid-feedback" data-error-for="_mail.cc"></div>
-              {% if default_cc %}
-              <label class="form-check form-switch mt-2 mb-0">
-                <input class="form-check-input" type="checkbox" id="include-commerciale" checked>
-                <span class="form-check-label">Metti in copia il commerciale <span class="text-secondary">({{ default_cc }})</span></span>
-              </label>
-              <small class="form-hint" id="commerciale-hint"></small>
-              {% endif %}
-            </div>
-          </div>
-        </div>
+    <div class="compose-head">
+      <h1 class="app-title">Scrivi email</h1>
+      <div class="segmented" role="radiogroup" aria-label="Tipo di email">
+        <button type="button" role="radio" :aria-checked="mode === 'standard' ? 'true' : 'false'"
+                :class="{ 'is-active': mode === 'standard' }" @click="setMode('standard')">
+          <i class="ti ti-stack-2" aria-hidden="true"></i>Servizi
+        </button>
+        <button type="button" role="radio" :aria-checked="mode === 'exclusive' ? 'true' : 'false'"
+                :class="{ 'is-active': mode === 'exclusive' }" @click="setMode('exclusive')">
+          <i class="ti ti-message-2" aria-hidden="true"></i>Comunicazione dedicata
+        </button>
       </div>
-
-      <!-- 2. Cosa comunicare -->
-      <div class="card mb-3">
-        <div class="card-header">
-          <h2 class="card-title"><span class="step-number">2</span> Cosa comunicare</h2>
-          <div class="card-actions">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Tipo di email">
-              <input type="radio" class="btn-check" name="mode" id="mode-standard" value="standard" checked>
-              <label class="btn" for="mode-standard">Servizi</label>
-              <input type="radio" class="btn-check" name="mode" id="mode-exclusive" value="exclusive" {{ 'disabled' if not exclusive }}>
-              <label class="btn" for="mode-exclusive">Comunicazione dedicata</label>
-            </div>
-          </div>
-        </div>
-        <div class="card-body" id="pane-standard">
-          <div class="mb-3">
-            <div class="form-label">Operazione</div>
-            <div class="btn-group w-100" role="group" aria-label="Operazione">
-              {% for key, label in actions.items() %}
-                <input type="radio" class="btn-check" name="action" id="action-{{ key }}" value="{{ key }}" {{ 'checked' if loop.first }}>
-                <label class="btn" for="action-{{ key }}">{{ label }}</label>
-              {% endfor %}
-            </div>
-          </div>
-          {% if standard %}
-          <div class="form-label">Servizi</div>
-          <div class="service-picker">
-            {% for svc in standard %}
-              <label class="form-selectgroup-item">
-                <input type="checkbox" class="form-selectgroup-input" name="service" value="{{ svc.id }}">
-                <span class="form-selectgroup-label"{{ tile_title(svc) }}>{{ svc.name | short_name }}</span>
-              </label>
-            {% endfor %}
-          </div>
-          {% else %}
-            <p class="text-secondary mb-0">Nessun servizio attivo. Un amministratore può abilitarli da Configurazione › Servizi email.</p>
-          {% endif %}
-        </div>
-        <div class="card-body d-none" id="pane-exclusive">
-          <div class="form-label">Comunicazione</div>
-          <div class="service-picker service-picker-single" role="radiogroup" aria-label="Comunicazione dedicata">
-            {% for svc in exclusive %}
-              <label class="form-selectgroup-item">
-                <input type="radio" class="form-selectgroup-input" name="exclusive" value="{{ svc.id }}">
-                <span class="form-selectgroup-label"{{ tile_title(svc) }}>
-                  <span class="form-selectgroup-check" aria-hidden="true"></span>
-                  <span>{{ svc.name | short_name }}</span>
-                </span>
-              </label>
-            {% endfor %}
-          </div>
-          <small class="form-hint mt-2">Si invia da sola, senza altri servizi</small>
-        </div>
-      </div>
-
-      <!-- 3. Dettagli -->
-      <div class="card mb-3">
-        <div class="card-header"><h2 class="card-title"><span class="step-number">3</span> Dettagli</h2></div>
-        <div id="service-forms">
-          <div class="card-body text-secondary" id="details-empty">
-            Seleziona uno o più servizi: qui compariranno i campi da compilare.
-          </div>
-        </div>
-      </div>
-
-      <div class="d-flex gap-2 align-items-center">
-        <button type="submit" class="btn btn-primary" id="btn-preview"><i class="ti ti-eye"></i> Genera anteprima</button>
-        <span class="text-secondary small" id="preview-hint"></span>
-      </div>
-    </form>
-  </div>
-
-  <!-- Anteprima -->
-  <div class="compose-preview-col">
-    <div class="card compose-preview">
-      <div class="card-header">
-        <h2 class="card-title">Anteprima</h2>
-        <div class="card-actions text-secondary small" id="preview-meta"></div>
-      </div>
-      <div class="card-body" id="preview-empty">
-        <div class="empty py-4">
-          <div class="empty-icon"><i class="ti ti-mail-opened"></i></div>
-          <p class="empty-title">Ancora nessuna anteprima</p>
-          <p class="empty-subtitle text-secondary">Compila i passaggi a sinistra e premi «Genera anteprima». Potrai correggere il testo direttamente qui prima di inviarlo.</p>
-        </div>
-      </div>
-      <div class="d-none" id="preview-ready">
-        <div class="card-body border-bottom">
-          <label class="form-label" for="subject">Oggetto</label>
-          <input class="form-control" id="subject">
-        </div>
-        <div class="preview-frame-wrap">
-          <iframe id="preview-frame" title="Anteprima email modificabile" sandbox="allow-same-origin"></iframe>
-        </div>
-        <div class="card-footer d-flex align-items-center gap-2">
-          <span class="text-secondary small"><i class="ti ti-pencil"></i> Clicca nel testo per modificarlo.</span>
-          <button type="button" class="btn btn-success ms-auto" id="btn-send" {{ 'disabled' if not smtp_ready }}>
-            <i class="ti ti-send"></i> Invia email
-          </button>
-        </div>
-      </div>
+      <button type="button" class="btn btn-ghost-secondary ms-auto" @click="restart()">
+        <i class="ti ti-refresh" aria-hidden="true"></i>Ricomincia
+      </button>
     </div>
-  </div>
-</div>
 
-<template id="tpl-service-card">
-  <div class="card-body border-top service-form">
-    <h3 class="service-form-title mb-3"></h3>
-    <div class="row g-3 service-fields"></div>
+    <section class="panel recipients" aria-labelledby="recipients-title">
+      <h2 class="visually-hidden" id="recipients-title">Destinatari</h2>
+      <div class="recipients-grid">
+        <div class="rcp-customer combo" @click.outside="customerOpen = false">
+          <label class="form-label" for="customer-q">Cliente</label>
+          <div class="input-icon">
+            <span class="input-icon-addon"><i class="ti ti-building" aria-hidden="true"></i></span>
+            <input id="customer-q" type="search" class="form-control" autocomplete="off"
+                   :placeholder="config.customers_enabled ? 'Cerca nel gestionale' : 'Nome del cliente'"
+                   x-model="customer" @input="searchCustomers()" @focus="customerOpen = customers.length > 0"
+                   @keydown.down.prevent="moveCustomer(1)" @keydown.up.prevent="moveCustomer(-1)"
+                   @keydown.enter.prevent="pickActiveCustomer()" role="combobox"
+                   :aria-expanded="customerOpen ? 'true' : 'false'" aria-controls="customer-list">
+            <span class="input-icon-addon" x-show="customerLoading"><span class="spinner-border spinner-border-sm"></span></span>
+          </div>
+          <div class="combo-list" id="customer-list" role="listbox" x-show="customerOpen" x-cloak>
+            <template x-for="(c, i) in customers" :key="c.id">
+              <button type="button" role="option" class="combo-item" :class="{ 'is-active': i === customerIndex }"
+                      @click="pickCustomer(c)">
+                <span class="combo-title" x-text="c.name"></span>
+                <span class="combo-meta" x-text="customerMeta(c)"></span>
+              </button>
+            </template>
+          </div>
+          <div class="form-hint text-danger" x-show="customerError" x-text="customerError" x-cloak></div>
+        </div>
+
+        <div class="rcp-to combo" @click.outside="toOpen = false">
+          <label class="form-label required" for="mail-to">Destinatario</label>
+          <input id="mail-to" type="email" class="form-control" autocomplete="off" placeholder="cliente@esempio.it"
+                 :class="{ 'is-invalid': mailError('to') }" x-model="to" @input="suggestRecipients()"
+                 @focus="openTo()" role="combobox" :aria-expanded="toOpen ? 'true' : 'false'" aria-controls="to-list">
+          <div class="combo-list" id="to-list" role="listbox" x-show="toOpen" x-cloak>
+            <template x-for="email in toSuggestions" :key="email">
+              <button type="button" role="option" class="combo-item" @click="pickRecipient(email)">
+                <span class="combo-title" x-text="email"></span>
+              </button>
+            </template>
+          </div>
+          <div class="invalid-feedback" x-text="mailError('to')"></div>
+        </div>
+
+        <div class="rcp-from">
+          <label class="form-label required" for="mail-from">Mittente</label>
+          <input id="mail-from" type="email" class="form-control" x-model="sender"
+                 :class="{ 'is-invalid': mailError('sender') }">
+          <div class="invalid-feedback" x-text="mailError('sender')"></div>
+        </div>
+
+        <div class="rcp-cc">
+          <label class="form-label" for="mail-cc">CC</label>
+          <input id="mail-cc" type="text" class="form-control" x-model="cc" placeholder="Altri indirizzi, separati da virgola"
+                 :class="{ 'is-invalid': mailError('cc') }">
+          <div class="invalid-feedback" x-text="mailError('cc')"></div>
+          <label class="cc-toggle">
+            <input type="checkbox" class="form-check-input" :checked="commercialeOn()" @change="setCommerciale($event.target.checked)">
+            <span class="cc-address" x-text="config.commerciale"></span>
+            <span class="cc-state" x-text="commercialeOn() ? 'in copia' : 'escluso'"></span>
+            <button type="button" class="cc-reset" x-show="commercialeManual !== null" @click.prevent="resetCommerciale()" x-cloak>
+              Segui la regola
+            </button>
+          </label>
+        </div>
+
+        <div class="rcp-domain">
+          <label class="form-label" for="main-domain">Dominio principale</label>
+          <div class="input-icon">
+            <span class="input-icon-addon"><i class="ti ti-world" aria-hidden="true"></i></span>
+            <input id="main-domain" type="text" class="form-control" placeholder="esempio.it" x-model="domain"
+                   @input="syncDomain()">
+          </div>
+          <div class="form-hint" x-text="domainHint()"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel operation" aria-labelledby="operation-title">
+      <div class="operation-bar">
+        <h2 class="panel-title" id="operation-title" x-text="mode === 'standard' ? 'Servizi' : 'Comunicazione'"></h2>
+        <div class="segmented segmented-sm" role="radiogroup" aria-label="Operazione" x-show="mode === 'standard'">
+          <template x-for="a in config.actions" :key="a.key">
+            <button type="button" role="radio" :class="{ 'is-active': action === a.key }"
+                    :aria-checked="action === a.key ? 'true' : 'false'" @click="setAction(a.key)" x-text="a.label"></button>
+          </template>
+        </div>
+        <div class="input-icon operation-filter">
+          <span class="input-icon-addon"><i class="ti ti-search" aria-hidden="true"></i></span>
+          <input type="search" class="form-control form-control-sm" placeholder="Filtra" x-model="filter" aria-label="Filtra servizi">
+        </div>
+        <span class="operation-count" x-text="countLabel()"></span>
+      </div>
+      <div class="service-grid" role="group" :aria-label="mode === 'standard' ? 'Servizi' : 'Comunicazioni dedicate'">
+        <template x-for="svc in visibleServices()" :key="svc.id">
+          <button type="button" class="service-tile" :class="{ 'is-selected': isSelected(svc.id) }"
+                  :aria-pressed="isSelected(svc.id) ? 'true' : 'false'" :title="svc.name" @click="toggleService(svc.id)">
+            <span class="service-tile-check" aria-hidden="true"><i class="ti ti-check"></i></span>
+            <span class="service-tile-name" x-text="svc.short"></span>
+          </button>
+        </template>
+        <p class="service-empty" x-show="visibleServices().length === 0" x-cloak>Nessun servizio corrisponde al filtro.</p>
+      </div>
+    </section>
+
+    <section class="details" aria-label="Dettagli">
+      <div class="details-empty panel" x-show="selected.length === 0">
+        <i class="ti ti-hand-click" aria-hidden="true"></i>
+        <div>
+          <strong x-text="mode === 'standard' ? 'Scegli uno o più servizi' : 'Scegli una comunicazione'"></strong>
+          <span>I campi da compilare compaiono qui, uno spazio per ogni servizio.</span>
+        </div>
+      </div>
+      <div class="bento">
+        <template x-for="sid in selected" :key="sid">
+          <article class="panel bento-card" :class="spanClass(sid)" :id="'card-' + sid">
+            <header class="bento-head">
+              <h3 class="bento-title" x-text="service(sid).name"></h3>
+              <span class="badge bg-red-lt" x-show="errorCount(sid) > 0" x-text="errorLabel(sid)" x-cloak></span>
+              <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm ms-auto" @click="removeService(sid)"
+                      :aria-label="'Togli ' + service(sid).name"><i class="ti ti-x"></i></button>
+            </header>
+            <div class="field-grid">
+              <template x-for="field in fieldsOf(sid)" :key="sid + field.id">
+                <div class="field" :class="'w-' + field.width" x-show="fieldVisible(sid, field)">
+                  <label class="form-label" :class="{ required: field.required }" :for="inputId(sid, field)" x-text="field.label"></label>
+
+                  <template x-if="field.type === 'textarea'">
+                    <textarea class="form-control" rows="3" :id="inputId(sid, field)" :placeholder="field.placeholder"
+                              x-model="values[sid][field.id]" @input="touch(sid, field)"
+                              :class="{ 'is-invalid': fieldError(sid, field.id) }"></textarea>
+                  </template>
+                  <template x-if="field.type === 'select'">
+                    <select class="form-select" :id="inputId(sid, field)" x-model="values[sid][field.id]"
+                            :class="{ 'is-invalid': fieldError(sid, field.id) }">
+                      <option value="">Scegli</option>
+                      <template x-for="opt in field.options" :key="opt.value">
+                        <option :value="opt.value" x-text="opt.label" :selected="opt.value === values[sid][field.id]"></option>
+                      </template>
+                    </select>
+                  </template>
+                  <template x-if="field.type === 'password'">
+                    <div class="input-group">
+                      <input class="form-control font-monospace" :type="revealed[inputId(sid, field)] ? 'text' : 'password'"
+                             :id="inputId(sid, field)" autocomplete="new-password" x-model="values[sid][field.id]"
+                             :class="{ 'is-invalid': fieldError(sid, field.id) }">
+                      <button type="button" class="btn btn-icon" @click="reveal(sid, field)"
+                              :aria-label="revealed[inputId(sid, field)] ? 'Nascondi' : 'Mostra'">
+                        <i class="ti" :class="revealed[inputId(sid, field)] ? 'ti-eye-off' : 'ti-eye'"></i></button>
+                      <button type="button" class="btn btn-icon" @click="generate(sid, field)" aria-label="Genera password"
+                              title="Genera password"><i class="ti ti-wand"></i></button>
+                      <button type="button" class="btn btn-icon" @click="copyValue(sid, field)" aria-label="Copia"
+                              title="Copia"><i class="ti ti-copy"></i></button>
+                    </div>
+                  </template>
+                  <template x-if="field.type === 'file'">
+                    <div class="file-drop">
+                      <input class="form-control" type="file" multiple :id="inputId(sid, field)" @change="setFiles(sid, $event)">
+                      <span class="form-hint" x-text="filesLabel(sid)"></span>
+                    </div>
+                  </template>
+                  <template x-if="isPlainInput(field)">
+                    <div class="input-group input-group-flat">
+                      <input class="form-control" :type="inputType(field)" :id="inputId(sid, field)" :placeholder="field.placeholder"
+                             :min="field.min" x-model="values[sid][field.id]" @input="touch(sid, field)"
+                             :class="{ 'is-invalid': fieldError(sid, field.id) }">
+                      <span class="input-group-text" x-show="field.unit" x-text="field.unit"></span>
+                      <span class="input-group-text">
+                        <button type="button" class="link-secondary btn-copy" @click="copyValue(sid, field)" aria-label="Copia" title="Copia">
+                          <i class="ti ti-copy"></i></button>
+                      </span>
+                    </div>
+                  </template>
+
+                  <div class="invalid-feedback d-block" x-show="fieldError(sid, field.id)" x-text="fieldError(sid, field.id)"></div>
+                  <div class="form-hint" x-show="field.help && !fieldError(sid, field.id)" x-text="field.help"></div>
+                </div>
+              </template>
+            </div>
+          </article>
+        </template>
+      </div>
+    </section>
   </div>
-</template>
+
+  <footer class="compose-footer">
+    <div class="app-container compose-footer-row">
+      <div class="compose-summary">
+        <span class="summary-main" x-text="summary()"></span>
+        <span class="summary-meta" x-text="summaryMeta()"></span>
+      </div>
+      <span class="summary-error" x-show="globalError" x-text="globalError" x-cloak></span>
+      <button type="button" class="btn btn-primary" :disabled="selected.length === 0 || busy" @click="preview()">
+        <span class="spinner-border spinner-border-sm" x-show="busy" x-cloak></span>
+        <i class="ti ti-eye" x-show="!busy" aria-hidden="true"></i>Genera anteprima
+      </button>
+    </div>
+  </footer>
+
+  <dialog class="preview-dialog" x-ref="dialog" @close="dialogClosed()" aria-labelledby="preview-title">
+    <div class="preview-shell">
+      <header class="preview-head">
+        <h2 id="preview-title" class="preview-title">Anteprima email</h2>
+        <button type="button" class="btn btn-ghost-secondary btn-icon ms-auto" @click="closePreview()" aria-label="Chiudi">
+          <i class="ti ti-x"></i></button>
+      </header>
+      <div class="preview-meta">
+        <div class="preview-meta-row"><span>Da</span><span x-text="sender"></span></div>
+        <div class="preview-meta-row"><span>A</span><span x-text="to"></span></div>
+        <div class="preview-meta-row"><span>CC</span><span x-text="ccLabel()"></span></div>
+        <div class="preview-meta-row" x-show="fileTotal() > 0"><span>Allegati</span><span x-text="attachmentsLabel()"></span></div>
+        <label class="preview-subject">
+          <span>Oggetto</span>
+          <input type="text" class="form-control" x-model="subject" aria-label="Oggetto">
+        </label>
+      </div>
+      <div class="preview-body">
+        <p class="preview-hint"><i class="ti ti-pencil" aria-hidden="true"></i>Puoi correggere il testo direttamente qui sotto prima dell'invio.</p>
+        <iframe class="preview-frame" x-ref="frame" title="Testo dell'email"></iframe>
+      </div>
+      <footer class="preview-foot">
+        <span class="text-secondary small" x-show="!config.smtp_ready">SMTP non configurato: l'invio non è disponibile.</span>
+        <button type="button" class="btn btn-ghost-secondary ms-auto" @click="closePreview()">
+          <i class="ti ti-arrow-left" aria-hidden="true"></i>Torna ai campi</button>
+        <button type="button" class="btn btn-primary" :disabled="sending || !config.smtp_ready" @click="send()">
+          <span class="spinner-border spinner-border-sm" x-show="sending" x-cloak></span>
+          <i class="ti ti-send" x-show="!sending" aria-hidden="true"></i>Invia email
+        </button>
+      </footer>
+    </div>
+  </dialog>
+</div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/compose.js" defer></script>{% endblock %}
+{% block scripts %}
+<script src="/static/js/compose.js" defer></script>
+<script src="/static/vendor/alpine/alpine-csp.min.js" defer></script>
+{% endblock %}

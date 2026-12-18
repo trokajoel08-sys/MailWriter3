@@ -1,311 +1,481 @@
-/* Pagina "Scrivi email": campi dinamici per servizio, ricerca clienti, anteprima modificabile, invio. */
-(function () {
-  "use strict";
+// Scrivi email: destinatari, scelta servizi, campi, anteprima modificabile e invio.
+document.addEventListener("alpine:init", () => {
+  const config = JSON.parse(document.getElementById("compose-config").textContent);
+  const byId = Object.fromEntries(config.services.map((s) => [s.id, s]));
+  const WIDTH_COLS = { quarter: 3, third: 4, half: 6, full: 12, auto: 4 };
+  const files = new Map(); // File scelti per servizio: fuori dallo stato reattivo
 
-  const root = document.getElementById("compose");
-  if (!root) return;
+  const emailDomain = (email) => {
+    const at = (email || "").lastIndexOf("@");
+    return at > 0 ? email.slice(at + 1).trim().toLowerCase() : "";
+  };
 
-  const { request, debounce, escapeHtml, notify } = window.MW;
-  const services = JSON.parse(root.dataset.services);
-  const noteField = JSON.parse(root.dataset.noteField);
-  const smtpReady = root.dataset.smtp === "true";
-  const byId = Object.fromEntries(services.map((s) => [s.id, s]));
+  Alpine.data("compose", () => ({
+    config,
+    mode: "standard",
+    action: "attivazione",
+    filter: "",
+    selected: [],
+    values: {},
+    touched: {},
+    revealed: {},
+    errors: {},
+    mailErrors: {},
+    globalError: "",
+    customer: "",
+    customers: [],
+    customerIndex: -1,
+    customerOpen: false,
+    customerLoading: false,
+    customerError: "",
+    customerEmails: [],
+    to: "",
+    toSuggestions: [],
+    toOpen: false,
+    sender: config.sender,
+    cc: "",
+    commercialeManual: null,
+    domain: "",
+    subject: "",
+    html: "",
+    previewCc: [],
+    busy: false,
+    sending: false,
+    fileCount: 0,
+    _timer: null,
+    _toTimer: null,
 
-  const form = document.getElementById("compose-form");
-  const formsBox = document.getElementById("service-forms");
-  const detailsEmpty = document.getElementById("details-empty");
-  const cardTpl = document.getElementById("tpl-service-card");
-  const previewEmpty = document.getElementById("preview-empty");
-  const previewReady = document.getElementById("preview-ready");
-  const previewMeta = document.getElementById("preview-meta");
-  const previewHint = document.getElementById("preview-hint");
-  const frame = document.getElementById("preview-frame");
-  const subject = document.getElementById("subject");
-  const btnPreview = document.getElementById("btn-preview");
-  const btnSend = document.getElementById("btn-send");
-
-  // Commerciale in CC: a ogni cambio di servizi l'interruttore torna alla regola; poi l'utente può cambiarlo
-  const commerciale = document.getElementById("include-commerciale");
-  const commercialeHint = document.getElementById("commerciale-hint");
-
-  function syncCommerciale() {
-    if (!commerciale) return;
-    const excluding = selectedServices().filter((s) => s.remove_commerciale_cc).map((s) => s.name);
-    commerciale.checked = excluding.length === 0;
-    commercialeHint.textContent = excluding.length
-      ? `${excluding.join(", ")}: di norma senza il commerciale in copia.`
-      : "";
-  }
-
-  // Valori inseriti, conservati quando si cambia operazione o si deseleziona un servizio per sbaglio
-  const memory = {};
-  let previewFresh = false;
-
-  const mode = () => form.querySelector('input[name="mode"]:checked').value;
-  const action = () => (mode() === "exclusive" ? "attivazione" : form.querySelector('input[name="action"]:checked').value);
-
-  function selectedServices() {
-    if (mode() === "exclusive") {
-      const picked = form.querySelector('input[name="exclusive"]:checked');
-      return picked ? [byId[picked.value]].filter(Boolean) : [];
-    }
-    return [...form.querySelectorAll('input[name="service"]:checked')].map((box) => byId[box.value]).filter(Boolean);
-  }
-
-  function fieldsFor(service) {
-    return service.kind === "standard" && action() !== "attivazione" ? [noteField] : service.fields;
-  }
-
-  // ------------------------------------------------------------------ campi
-  function inputFor(service, field) {
-    const id = `f-${service.id}-${field.name}`;
-    const saved = memory[service.id]?.[field.name];
-    const value = saved ?? field.default ?? "";
-    const attrs = `id="${id}" data-service="${service.id}" data-field="${field.name}"` +
-      (field.required ? " required" : "") +
-      (field.placeholder ? ` placeholder="${escapeHtml(field.placeholder)}"` : "");
-    switch (field.type) {
-      case "textarea":
-        return `<textarea class="form-control" rows="3" ${attrs}>${escapeHtml(value)}</textarea>`;
-      case "select": {
-        const opts = field.options.map((o) =>
-          `<option value="${escapeHtml(o.value)}"${o.value === value ? " selected" : ""}>${escapeHtml(o.label)}</option>`).join("");
-        return `<select class="form-select" ${attrs}><option value="">Scegli…</option>${opts}</select>`;
-      }
-      case "file":
-        return `<input class="form-control" type="file" name="allegati" multiple id="${id}" data-file-field>`;
-      case "number":
-        return `<input class="form-control" type="number" ${field.min != null ? `min="${field.min}"` : ""} value="${escapeHtml(value)}" ${attrs}>`;
-      default:
-        return `<input class="form-control" type="${field.type === "email" ? "email" : field.type === "date" ? "date" : "text"}" value="${escapeHtml(value)}" ${attrs}>`;
-    }
-  }
-
-  function renderForms() {
-    // salva i valori correnti prima di ridisegnare
-    formsBox.querySelectorAll("[data-field]").forEach((el) => {
-      (memory[el.dataset.service] ||= {})[el.dataset.field] = el.value;
-    });
-    const files = formsBox.querySelector("[data-file-field]");
-    formsBox.querySelectorAll(".service-form").forEach((el) => el.remove());
-
-    const selected = selectedServices();
-    detailsEmpty.classList.toggle("d-none", selected.length > 0);
-    selected.forEach((service) => {
-      const card = cardTpl.content.firstElementChild.cloneNode(true);
-      card.dataset.serviceId = service.id;
-      card.querySelector(".service-form-title").textContent = service.name;
-      const row = card.querySelector(".service-fields");
-      row.innerHTML = fieldsFor(service).map((field) => `
-        <div class="col-md-${field.col || 6}" data-wrap="${field.name}"
-             ${field.show_if ? `data-show-field="${field.show_if.field}" data-show-equals="${escapeHtml(field.show_if.equals)}"` : ""}>
-          <label class="form-label${field.required ? " required" : ""}" for="f-${service.id}-${field.name}">${escapeHtml(field.label)}</label>
-          ${inputFor(service, field)}
-          ${field.help ? `<small class="form-hint">${escapeHtml(field.help)}</small>` : ""}
-          <div class="invalid-feedback" data-error-for="${service.id}.${field.name}"></div>
-        </div>`).join("");
-      formsBox.appendChild(card);
-      // mantiene i file già scelti se il campo esiste ancora
-      const newFiles = card.querySelector("[data-file-field]");
-      if (files && newFiles && files.files.length) newFiles.replaceWith(files);
-      applyShowIf(card);
-    });
-    syncCommerciale();
-    markStale();
-  }
-
-  function applyShowIf(card) {
-    card.querySelectorAll("[data-show-field]").forEach((wrap) => {
-      const source = card.querySelector(`[data-field="${wrap.dataset.showField}"]`);
-      const visible = source && source.value === wrap.dataset.showEquals;
-      wrap.classList.toggle("d-none", !visible);
-    });
-  }
-
-  function collect() {
-    const payload = {};
-    formsBox.querySelectorAll(".service-form").forEach((card) => {
-      const values = {};
-      card.querySelectorAll("[data-field]").forEach((el) => {
-        if (!el.closest(".d-none")) values[el.dataset.field] = el.value;
-      });
-      payload[card.dataset.serviceId] = values;
-    });
-    const data = new FormData();
-    ["sender", "recipient", "cc"].forEach((name) => data.append(name, form.elements[name].value.trim()));
-    if (commerciale) data.append("include_commerciale", commerciale.checked ? "1" : "0");
-    data.append("action", action());
-    data.append("services", JSON.stringify(payload));
-    formsBox.querySelectorAll("[data-file-field]").forEach((input) => {
-      [...input.files].forEach((file) => data.append("allegati", file));
-    });
-    return data;
-  }
-
-  // ------------------------------------------------------------------ errori
-  function clearErrors() {
-    form.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
-    form.querySelectorAll("[data-error-for]").forEach((el) => { el.textContent = ""; });
-  }
-
-  function showErrors(errors) {
-    let first = null;
-    Object.entries(errors || {}).forEach(([group, fields]) => {
-      Object.entries(fields).forEach(([name, message]) => {
-        const box = form.querySelector(`[data-error-for="${group}.${name}"]`);
-        if (!box) return;
-        box.textContent = message;
-        const input = box.parentElement.querySelector("input, select, textarea");
-        input?.classList.add("is-invalid");
-        first ||= input;
-      });
-    });
-    first?.focus();
-  }
-
-  // ------------------------------------------------------------------ anteprima
-  function markStale() {
-    if (!previewFresh) return;
-    previewFresh = false;
-    previewHint.textContent = "Il modulo è cambiato: rigenera l'anteprima prima di inviare.";
-    btnSend.disabled = true;
-  }
-
-  function showPreview(result) {
-    previewEmpty.classList.add("d-none");
-    previewReady.classList.remove("d-none");
-    subject.value = result.subject;
-    const files = result.attachments ? ` · ${result.attachments} allegati via Nextcloud` : "";
-    previewMeta.textContent = `CC: ${result.cc || "nessuno"}${files}`;
-    frame.srcdoc = result.html;
-    frame.onload = () => {
-      const doc = frame.contentDocument;
-      doc.designMode = "on";
-      frame.style.height = `${Math.max(480, doc.documentElement.scrollHeight + 20)}px`;
-    };
-    previewFresh = true;
-    previewHint.textContent = "";
-    btnSend.disabled = !smtpReady;
-    if (window.innerWidth < 1280) previewReady.scrollIntoView({ behavior: "smooth" });
-  }
-
-  async function generatePreview(event) {
-    event.preventDefault();
-    clearErrors();
-    btnPreview.classList.add("btn-loading");
-    const { ok, data } = await request("/compose/preview", { method: "POST", body: collect() });
-    btnPreview.classList.remove("btn-loading");
-    if (!ok) {
-      showErrors(data.errors);
-      notify(data.message || "Anteprima non generata.", "danger");
-      return;
-    }
-    showPreview(data);
-  }
-
-  async function send() {
-    if (!previewFresh) return;
-    const recipient = form.elements.recipient.value.trim();
-    if (!window.confirm(`Inviare l'email a ${recipient}?`)) return;
-    const body = collect();
-    const doc = frame.contentDocument;
-    body.append("subject", subject.value);
-    body.append("html", "<!DOCTYPE html>\n" + doc.documentElement.outerHTML);
-    btnSend.classList.add("btn-loading");
-    btnSend.disabled = true;
-    const { ok, data } = await request("/compose/send", { method: "POST", body });
-    btnSend.classList.remove("btn-loading");
-    if (!ok) {
-      btnSend.disabled = false;
-      showErrors(data.errors);
-      notify(data.message || "Invio non riuscito.", "danger");
-      return;
-    }
-    notify(data.message || "Email inviata.");
-    previewFresh = false;
-    previewHint.textContent = "Email inviata. Per un nuovo invio modifica il modulo e rigenera l'anteprima.";
-  }
-
-  // ------------------------------------------------------------------ ricerca clienti e destinatari
-  const customerInput = document.getElementById("customer-search");
-  if (customerInput) {
-    const results = document.getElementById("customer-results");
-    const picked = document.getElementById("customer-picked");
-    const emails = document.getElementById("customer-emails");
-
-    const search = debounce(async () => {
-      const q = customerInput.value.trim();
-      if (q.length < 3) { results.classList.remove("show"); return; }
-      const { ok, data } = await request(`/api/clienti-gestionale?q=${encodeURIComponent(q)}`);
-      if (!ok) {
-        results.innerHTML = `<span class="dropdown-item-text text-danger">${escapeHtml(data.message)}</span>`;
-      } else if (!data.results.length) {
-        results.innerHTML = `<span class="dropdown-item-text text-secondary">Nessun cliente trovato per «${escapeHtml(q)}».</span>`;
+    // ------------------------------------------------------------ servizi
+    service(id) {
+      return byId[id] || { name: "", fields: [] };
+    },
+    visibleServices() {
+      const term = this.filter.trim().toLowerCase();
+      return config.services.filter(
+        (s) => s.kind === this.mode && (!term || s.name.toLowerCase().includes(term))
+      );
+    },
+    isSelected(id) {
+      return this.selected.includes(id);
+    },
+    countLabel() {
+      const total = config.services.filter((s) => s.kind === this.mode).length;
+      if (this.mode === "exclusive") return this.selected.length ? "1 scelta" : total + " disponibili";
+      return this.selected.length + " di " + total + " selezionati";
+    },
+    setMode(mode) {
+      if (mode === this.mode) return;
+      if (this.selected.length && !this.confirmDrop()) return;
+      this.mode = mode;
+      this.action = "attivazione";
+      this.filter = "";
+      this.clearSelection();
+    },
+    setAction(action) {
+      if (action === this.action) return;
+      this.action = action;
+      this.selected.forEach((sid) => this.initValues(sid, true));
+      this.errors = {};
+    },
+    confirmDrop() {
+      return window.confirm("Cambiando tipo di email i campi compilati vengono svuotati. Continuare?");
+    },
+    clearSelection() {
+      this.selected = [];
+      this.values = {};
+      this.touched = {};
+      this.errors = {};
+      files.clear();
+      this.fileCount = 0;
+    },
+    toggleService(id) {
+      if (this.isSelected(id)) return this.removeService(id);
+      if (this.mode === "exclusive") {
+        this.selected.forEach((sid) => this.removeService(sid));
+        this.selected = [id];
       } else {
-        results.innerHTML = data.results.map((c) => `
-          <button type="button" class="dropdown-item d-block" data-id="${escapeHtml(c.id)}" data-name="${escapeHtml(c.name)}">
-            <span class="fw-medium">${escapeHtml(c.name)}</span>
-            <span class="d-block small text-secondary">${escapeHtml([c.code, c.vat, c.address].filter(Boolean).join(" · "))}</span>
-          </button>`).join("");
+        const order = config.services.map((s) => s.id);
+        this.selected = [...this.selected, id].sort((a, b) => order.indexOf(a) - order.indexOf(b));
       }
-      results.classList.add("show");
-    }, 350);
+      this.initValues(id, false);
+      this.$nextTick(() => {
+        const card = document.getElementById("card-" + id);
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    },
+    removeService(id) {
+      this.selected = this.selected.filter((s) => s !== id);
+      delete this.values[id];
+      delete this.errors[id];
+      files.delete(id);
+      this.fileCount = this.countFiles();
+    },
+    fieldsOf(sid) {
+      if (this.service(sid).kind === "standard" && this.action !== "attivazione") return [config.note_field];
+      return this.service(sid).fields;
+    },
+    initValues(sid, reset) {
+      if (this.values[sid] && !reset) return;
+      const values = {};
+      this.fieldsOf(sid).forEach((f) => {
+        values[f.id] = f.default || "";
+        if (this.isDomainField(f) && this.domain) values[f.id] = this.domain;
+      });
+      this.values[sid] = values;
+      this.touched[sid] = {};
+    },
+    spanClass(sid) {
+      const cols = this.fieldsOf(sid)
+        .filter((f) => f.type !== "file")
+        .reduce((sum, f) => sum + (WIDTH_COLS[f.width] || 4), 0);
+      if (this.fieldsOf(sid).some((f) => f.type === "textarea" || f.type === "file") || cols > 12) return "span-12";
+      return cols <= 4 ? "span-4" : "span-6";
+    },
+    fieldVisible(sid, field) {
+      const cond = field.show_if;
+      if (!cond) return true;
+      const ref = cond.field;
+      let current;
+      if (ref.indexOf("sys.") === 0) current = ref === "sys.dominio" ? this.domain : ref === "sys.cliente" ? this.customer : "";
+      else current = (this.values[sid] || {})[ref] || "";
+      current = String(current).trim();
+      const target = String(cond.value || "").trim();
+      switch (cond.op) {
+        case "not_equals": return current !== target;
+        case "filled": return current !== "";
+        case "empty": return current === "";
+        case "ends_with": return current.toLowerCase().endsWith(target.toLowerCase());
+        case "not_ends_with": return !current.toLowerCase().endsWith(target.toLowerCase());
+        default: return current === target;
+      }
+    },
+    inputId(sid, field) {
+      return "f-" + sid + "-" + field.id;
+    },
+    inputType(field) {
+      return { number: "number", email: "email", date: "date" }[field.type] || "text";
+    },
+    isPlainInput(field) {
+      return ["text", "number", "email", "date"].includes(field.type);
+    },
+    touch(sid, field) {
+      if (!this.touched[sid]) this.touched[sid] = {};
+      this.touched[sid][field.id] = true;
+      if (this.errors[sid]) delete this.errors[sid][field.id];
+    },
+    reveal(sid, field) {
+      const key = this.inputId(sid, field);
+      this.revealed[key] = !this.revealed[key];
+    },
+    generate(sid, field) {
+      this.values[sid][field.id] = window.MW.password(14);
+      this.revealed[this.inputId(sid, field)] = true;
+      this.touch(sid, field);
+    },
+    copyValue(sid, field) {
+      const value = (this.values[sid] || {})[field.id] || "";
+      if (value) window.MW.copy(value);
+    },
+    setFiles(sid, event) {
+      files.set(sid, Array.from(event.target.files || []));
+      this.fileCount = this.countFiles();
+    },
+    countFiles() {
+      let n = 0;
+      files.forEach((list) => (n += list.length));
+      return n;
+    },
+    fileTotal() {
+      return this.fileCount;
+    },
+    filesLabel(sid) {
+      const list = files.get(sid) || [];
+      this.fileCount; // dipendenza reattiva
+      if (!list.length) return "Caricati su Nextcloud all'invio, massimo " + config.max_mb + " MB per file";
+      return list.map((f) => f.name).join(", ");
+    },
+    attachmentsLabel() {
+      const names = [];
+      files.forEach((list) => list.forEach((f) => names.push(f.name)));
+      return names.join(", ");
+    },
 
-    customerInput.addEventListener("input", search);
-    document.addEventListener("click", (e) => { if (!results.contains(e.target) && e.target !== customerInput) results.classList.remove("show"); });
+    // ------------------------------------------------------------ dominio principale
+    isDomainField(field) {
+      return field.type === "text" && (field.id === "dominio" || /^dominio\b/i.test(field.label));
+    },
+    syncDomain() {
+      this.selected.forEach((sid) => {
+        this.fieldsOf(sid).forEach((f) => {
+          if (this.isDomainField(f) && !(this.touched[sid] || {})[f.id]) this.values[sid][f.id] = this.domain.trim();
+        });
+      });
+    },
+    domainHint() {
+      let synced = 0;
+      this.selected.forEach((sid) =>
+        this.fieldsOf(sid).forEach((f) => {
+          if (this.isDomainField(f) && !(this.touched[sid] || {})[f.id]) synced++;
+        })
+      );
+      if (!synced) return "Compila in automatico i campi Dominio";
+      return synced === 1 ? "Aggiorna 1 campo Dominio" : "Aggiorna " + synced + " campi Dominio";
+    },
 
-    results.addEventListener("click", async (event) => {
-      const item = event.target.closest("[data-id]");
-      if (!item) return;
-      results.classList.remove("show");
-      customerInput.value = item.dataset.name;
-      picked.textContent = "Carico gli indirizzi del cliente…";
-      emails.innerHTML = "";
-      const { ok, data } = await request(`/api/clienti-gestionale/${encodeURIComponent(item.dataset.id)}/email`);
-      if (!ok) { picked.textContent = data.message; return; }
-      if (!data.emails.length) { picked.textContent = "Il cliente non ha indirizzi email nel gestionale."; return; }
-      picked.textContent = data.emails.length > 1 ? "Scegli l'indirizzo del destinatario:" : "";
-      if (data.emails.length === 1) form.elements.recipient.value = data.emails[0];
-      emails.innerHTML = data.emails.map((mail) =>
-        `<button type="button" class="btn btn-sm btn-outline-secondary" data-email="${escapeHtml(mail)}">${escapeHtml(mail)}</button>`).join("");
-    });
+    // ------------------------------------------------------------ clienti e destinatari
+    searchCustomers() {
+      this.customerError = "";
+      clearTimeout(this._timer);
+      if (!config.customers_enabled || this.customer.trim().length < 3) {
+        this.customers = [];
+        this.customerOpen = false;
+        return;
+      }
+      this._timer = setTimeout(async () => {
+        this.customerLoading = true;
+        const res = await window.MW.api("/api/clienti?q=" + encodeURIComponent(this.customer.trim()));
+        this.customerLoading = false;
+        if (!res.ok) {
+          this.customerError = res.message;
+          return;
+        }
+        this.customers = res.results || [];
+        this.customerIndex = this.customers.length ? 0 : -1;
+        this.customerOpen = this.customers.length > 0;
+      }, 250);
+    },
+    customerMeta(c) {
+      return [c.code, c.vat ? "P.IVA " + c.vat : "", c.address].filter(Boolean).join(" · ");
+    },
+    moveCustomer(step) {
+      if (!this.customers.length) return;
+      this.customerOpen = true;
+      this.customerIndex = (this.customerIndex + step + this.customers.length) % this.customers.length;
+    },
+    pickActiveCustomer() {
+      const c = this.customers[this.customerIndex];
+      if (c) this.pickCustomer(c);
+    },
+    async pickCustomer(c) {
+      this.customer = c.name;
+      this.customerOpen = false;
+      const res = await window.MW.api("/api/clienti/" + encodeURIComponent(c.id) + "/email");
+      if (!res.ok) {
+        this.customerError = res.message;
+        return;
+      }
+      this.customerEmails = res.emails || [];
+      if (this.customerEmails.length) {
+        if (!this.to) this.to = this.customerEmails[0];
+        if (!this.domain) {
+          this.domain = emailDomain(this.customerEmails[0]);
+          this.syncDomain();
+        }
+        this.toSuggestions = this.customerEmails;
+      }
+    },
+    openTo() {
+      this.toSuggestions = this.to ? this.toSuggestions : this.customerEmails;
+      this.toOpen = this.toSuggestions.length > 0;
+    },
+    suggestRecipients() {
+      delete this.mailErrors.to;
+      clearTimeout(this._toTimer);
+      const term = this.to.trim().toLowerCase();
+      const fromCustomer = this.customerEmails.filter((e) => e.toLowerCase().includes(term));
+      if (term.length < 2) {
+        this.toSuggestions = fromCustomer;
+        this.toOpen = fromCustomer.length > 0;
+        return;
+      }
+      this._toTimer = setTimeout(async () => {
+        const res = await window.MW.api("/api/destinatari?q=" + encodeURIComponent(term));
+        const merged = [...new Set([...fromCustomer, ...((res.ok && res.results) || [])])].slice(0, 8);
+        this.toSuggestions = merged.filter((e) => e.toLowerCase() !== term);
+        this.toOpen = this.toSuggestions.length > 0;
+      }, 200);
+    },
+    pickRecipient(email) {
+      this.to = email;
+      this.toOpen = false;
+      if (!this.domain) {
+        this.domain = emailDomain(email);
+        this.syncDomain();
+      }
+    },
 
-    emails.addEventListener("click", (event) => {
-      const btn = event.target.closest("[data-email]");
-      if (!btn) return;
-      form.elements.recipient.value = btn.dataset.email;
-      emails.querySelectorAll(".btn").forEach((b) => b.classList.toggle("btn-primary", b === btn));
-      markStale();
-    });
-  }
+    // ------------------------------------------------------------ commerciale in CC
+    commercialeRule() {
+      return this.selected.every((sid) => this.service(sid).commerciale_cc);
+    },
+    commercialeOn() {
+      return this.commercialeManual === null ? this.commercialeRule() : this.commercialeManual;
+    },
+    setCommerciale(on) {
+      this.commercialeManual = on === this.commercialeRule() ? null : on;
+    },
+    resetCommerciale() {
+      this.commercialeManual = null;
+    },
+    ccList() {
+      const list = this.cc.split(/[;,]/).map((a) => a.trim()).filter(Boolean)
+        .filter((a) => a.toLowerCase() !== config.commerciale.toLowerCase());
+      if (this.commercialeOn()) list.unshift(config.commerciale);
+      return list;
+    },
+    ccLabel() {
+      const list = this.previewCc.length ? this.previewCc : this.ccList();
+      return list.length ? list.join(", ") : "Nessuno";
+    },
 
-  const datalist = document.getElementById("recipient-suggestions");
-  form.elements.recipient.addEventListener("input", debounce(async () => {
-    const q = form.elements.recipient.value.trim();
-    if (q.length < 2) return;
-    const { ok, data } = await request(`/api/destinatari?q=${encodeURIComponent(q)}`);
-    if (ok) datalist.innerHTML = data.results.map((mail) => `<option value="${escapeHtml(mail)}">`).join("");
-  }, 250));
+    // ------------------------------------------------------------ riepilogo ed errori
+    summary() {
+      if (!this.selected.length) return this.mode === "standard" ? "Nessun servizio scelto" : "Nessuna comunicazione scelta";
+      if (this.mode === "exclusive") return this.service(this.selected[0]).name;
+      const n = this.selected.length;
+      return config.actions.find((a) => a.key === this.action).label + " · " + n + (n === 1 ? " servizio" : " servizi");
+    },
+    summaryMeta() {
+      const parts = [];
+      parts.push(this.to ? "a " + this.to : "destinatario mancante");
+      parts.push(this.commercialeOn() ? "commerciale in copia" : "senza commerciale");
+      return parts.join(" · ");
+    },
+    fieldError(sid, fid) {
+      return (this.errors[sid] || {})[fid] || "";
+    },
+    errorCount(sid) {
+      return Object.keys(this.errors[sid] || {}).length;
+    },
+    errorLabel(sid) {
+      const n = this.errorCount(sid);
+      return n === 1 ? "1 campo da correggere" : n + " campi da correggere";
+    },
+    mailError(key) {
+      return this.mailErrors[key] || "";
+    },
+    checkLocally() {
+      const errors = {};
+      this.selected.forEach((sid) => {
+        this.fieldsOf(sid).forEach((f) => {
+          if (f.type === "file" || !this.fieldVisible(sid, f)) return;
+          if (f.required && !String(this.values[sid][f.id] || "").trim()) {
+            errors[sid] = errors[sid] || {};
+            errors[sid][f.id] = "Campo obbligatorio.";
+          }
+        });
+      });
+      const mail = {};
+      if (!this.to.trim()) mail.to = "Indica un destinatario.";
+      if (!this.sender.trim()) mail.sender = "Indica il mittente.";
+      this.errors = errors;
+      this.mailErrors = mail;
+      return !Object.keys(errors).length && !Object.keys(mail).length;
+    },
+    focusFirstError() {
+      this.$nextTick(() => {
+        const el = document.querySelector(".compose .is-invalid");
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.focus({ preventScroll: true });
+        }
+      });
+    },
+    payload() {
+      const services = {};
+      this.selected.forEach((sid) => (services[sid] = { ...this.values[sid] }));
+      return {
+        action: this.mode === "exclusive" ? "attivazione" : this.action,
+        services,
+        sender: this.sender.trim(),
+        to: this.to.trim(),
+        cc: this.cc,
+        include_commerciale: this.commercialeManual,
+        cliente: this.customer.trim(),
+        dominio: this.domain.trim(),
+        attachments: this.fileCount,
+      };
+    },
+    applyErrors(res) {
+      this.globalError = res.message || "";
+      const errors = res.errors || {};
+      this.mailErrors = errors._mail || {};
+      delete errors._mail;
+      this.errors = errors;
+      this.focusFirstError();
+    },
 
-  // ------------------------------------------------------------------ eventi
-  form.addEventListener("change", (event) => {
-    const t = event.target;
-    if (t.name === "mode") {
-      document.getElementById("pane-standard").classList.toggle("d-none", mode() !== "standard");
-      document.getElementById("pane-exclusive").classList.toggle("d-none", mode() !== "exclusive");
-      renderForms();
-    } else if (t.name === "service" || t.name === "action" || t.name === "exclusive") {
-      renderForms();
-    } else {
-      if (t.dataset.field) applyShowIf(t.closest(".service-form"));
-      markStale();
-    }
-  });
-  form.addEventListener("input", markStale);
-  form.addEventListener("submit", generatePreview);
-  btnSend.addEventListener("click", send);
-  document.getElementById("reset-form").addEventListener("click", () => {
-    if (!window.confirm("Svuotare il modulo e l'anteprima?")) return;
-    window.location.reload();
-  });
-})();
+    // ------------------------------------------------------------ anteprima e invio
+    async preview() {
+      this.globalError = "";
+      if (!this.checkLocally()) {
+        this.globalError = "Completa i campi evidenziati.";
+        this.focusFirstError();
+        return;
+      }
+      this.busy = true;
+      const res = await window.MW.api("/api/mail/anteprima", { method: "POST", json: this.payload() });
+      this.busy = false;
+      if (!res.ok) return this.applyErrors(res);
+      this.subject = res.subject;
+      this.html = res.html;
+      this.previewCc = res.cc || [];
+      this.$refs.dialog.showModal();
+      document.body.classList.add("has-dialog");
+      this.$nextTick(() => window.MW.writeFrame(this.$refs.frame, this.html, { editable: true }));
+    },
+    closePreview() {
+      if (this.$refs.dialog.open) this.$refs.dialog.close();
+    },
+    dialogClosed() {
+      document.body.classList.remove("has-dialog");
+      this.previewCc = [];
+    },
+    async send() {
+      if (!this.subject.trim()) {
+        window.MW.toast("L'oggetto non può essere vuoto.", "danger");
+        return;
+      }
+      this.sending = true;
+      const form = new FormData();
+      form.append("payload", JSON.stringify({ ...this.payload(), subject: this.subject, html: window.MW.readFrame(this.$refs.frame) }));
+      files.forEach((list) => list.forEach((f) => form.append("allegati", f, f.name)));
+      const res = await window.MW.api("/api/mail/invio", { method: "POST", form });
+      this.sending = false;
+      if (!res.ok) {
+        window.MW.toast(res.message, "danger");
+        if (res.errors && Object.keys(res.errors).length) {
+          this.closePreview();
+          this.applyErrors(res);
+        }
+        return;
+      }
+      window.MW.toast(res.message);
+      this.closePreview();
+      this.reset();
+    },
+    restart() {
+      const dirty = this.selected.length || this.to || this.customer;
+      if (dirty && !window.confirm("Ricominciare da capo? I dati inseriti vengono persi.")) return;
+      this.reset();
+    },
+    reset() {
+      this.clearSelection();
+      this.mode = "standard";
+      this.action = "attivazione";
+      this.filter = "";
+      this.customer = "";
+      this.customers = [];
+      this.customerEmails = [];
+      this.to = "";
+      this.cc = "";
+      this.sender = config.sender;
+      this.domain = "";
+      this.commercialeManual = null;
+      this.mailErrors = {};
+      this.globalError = "";
+      document.querySelectorAll('.compose input[type="file"]').forEach((input) => (input.value = ""));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+  }));
+});

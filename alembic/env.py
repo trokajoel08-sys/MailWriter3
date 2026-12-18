@@ -1,4 +1,4 @@
-"""Ambiente Alembic: usa lo stesso URL del database dell'applicazione."""
+"""Ambiente Alembic: stesso database dell'applicazione, con driver sincrono."""
 
 from logging.config import fileConfig
 
@@ -6,13 +6,14 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from app import models  # noqa: F401  (registra i modelli nei metadata)
-from app.config import get_settings
-from app.db import Base
+from app.core.config import get_settings
+from app.core.db import Base
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
-config.set_main_option("sqlalchemy.url", get_settings().sqlalchemy_url.replace("%", "%%"))
+if not config.get_main_option("sqlalchemy.url"):
+    config.set_main_option("sqlalchemy.url", get_settings().sync_database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 
