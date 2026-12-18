@@ -118,6 +118,21 @@ alembic/             migrazioni del database
 docker/entrypoint.sh avvio: attesa DB, migrazioni, bootstrap, gunicorn
 ```
 
+## Demo nel browser
+
+La cartella `demo/` contiene una versione dimostrativa che gira interamente nel browser con
+[Pyodide](https://pyodide.org) (Python compilato in WebAssembly): è l'app vera, con un database
+SQLite di esempio (`demo/demo.sql`). Le integrazioni (gestionale, Acronis, Proxmox, Nextcloud)
+rispondono con dati finti e l'invio delle email è disattivato.
+
+```bash
+python demo/build.py --out /percorso/demo --site-packages <venv Python 3.14>/lib/python3.14/site-packages
+```
+
+Il venv deve contenere i pacchetti puri che Pyodide non include (`python-multipart`, `itsdangerous`,
+`email-validator`, `pyotp`, `openpyxl`, `pydantic-settings`); gli asset Tabler devono essere già in
+`app/static/vendor`. La cartella generata si pubblica come sito statico.
+
 ## Skill per Claude Code
 
 `scripts/install-skills.sh` installa in `.claude/skills/` le skill usate per questo progetto (graphify, taste-skill, impeccable, unslop). claude-mem è un plugin: è registrato in `.claude/settings.json` e sulla propria macchina si attiva con `npx claude-mem install`.
