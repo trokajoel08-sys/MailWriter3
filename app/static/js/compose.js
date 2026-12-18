@@ -171,7 +171,7 @@
     previewFresh = true;
     previewHint.textContent = "";
     btnSend.disabled = !smtpReady;
-    if (window.innerWidth < 1200) previewReady.scrollIntoView({ behavior: "smooth" });
+    if (window.innerWidth < 1280) previewReady.scrollIntoView({ behavior: "smooth" });
   }
 
   async function generatePreview(event) {

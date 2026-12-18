@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import ASSIGNMENT_STATUSES, BILLING_CYCLES, User
-from app.permissions import MENU
+from app.permissions import ADMIN_MENU, MENU
 from app.security import csrf_matches, new_csrf_token
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -88,6 +88,7 @@ def _query(request: Request, **overrides: Any) -> str:
 templates.env.filters.update(date=_fmt_date, money=_fmt_money, nl2br=_nl2br, status_badge=_status_badge)
 templates.env.globals.update(
     MENU=MENU,
+    ADMIN_MENU=ADMIN_MENU,
     BILLING_CYCLES=BILLING_CYCLES,
     ASSIGNMENT_STATUSES=ASSIGNMENT_STATUSES,
     WARRANTY_STATUSES=WARRANTY_STATUSES,

@@ -1,39 +1,80 @@
 /* Ritocchi sopra Tabler: poche regole, solo dove l'interfaccia lo richiede. */
 :root {
-  --mw-sidebar-width: 15rem;
+  --mw-header-bg: #1b2433;
+  --mw-header-line: rgba(255, 255, 255, .08);
 }
 
-/* Sidebar chiara, separata dal contenuto da un filo */
-.app-sidebar {
-  background: var(--tblr-bg-surface);
-  border-right: 1px solid var(--tblr-border-color);
+/* Contenitore unico per header e pagine: abbastanza largo per form + anteprima email affiancati */
+@media (min-width: 1200px) {
+  .app-container { max-width: 1600px; }
 }
+
+/* Header orizzontale scuro: separa la navigazione dal contenuto chiaro */
+.app-header {
+  background: var(--mw-header-bg);
+  border-bottom: 1px solid var(--mw-header-line);
+  min-height: 3.75rem;
+  padding-block: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+.app-header .navbar-nav .nav-link {
+  color: rgba(255, 255, 255, .72);
+  font-weight: 500;
+  padding-inline: .75rem;
+}
+.app-header .navbar-nav .nav-link:hover,
+.app-header .navbar-nav .nav-link:focus-visible,
+.app-header .navbar-nav .show > .nav-link { color: #fff; }
+.app-header .nav-link-icon { color: inherit; opacity: .85; }
 @media (min-width: 992px) {
-  .app-sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: var(--mw-sidebar-width);
-    overflow-y: auto;
-    align-items: stretch;
-  }
-  .app-sidebar > .container-fluid { flex-direction: column; align-items: stretch; min-height: 100%; }
-  .app-sidebar ~ .page-wrapper { margin-left: var(--mw-sidebar-width); }
-  .app-sidebar .navbar-collapse { flex-direction: column; align-items: stretch; height: 100%; }
+  .app-header .navbar-collapse > .navbar-nav > .nav-item > .nav-link { min-height: 3.75rem; }
+  /* voce attiva: filo blu sul bordo inferiore dell'header */
+  .app-header .navbar-nav .nav-item.active > .nav-link { color: #fff; box-shadow: inset 0 -2px 0 var(--tblr-primary); }
+  .app-header .app-admin-nav .nav-item.active > .nav-link { box-shadow: none; }
 }
-.app-sidebar .nav-link { border-radius: var(--tblr-border-radius); }
-.app-sidebar .nav-item.active > .nav-link,
-.app-sidebar .dropdown-item.active { color: var(--tblr-primary); background: var(--tblr-primary-lt); }
-.app-sidebar .dropdown-menu { padding-left: 2.25rem; }
-.app-sidebar-user {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  padding: .75rem .5rem;
-  border-top: 1px solid var(--tblr-border-color);
-  min-width: 0;
-}
+.app-header .dropdown-menu { min-width: 14rem; }
+.app-header .dropdown-item-icon { opacity: .7; }
+.app-header .dropdown-item { color: rgba(255, 255, 255, .82); }
+.app-header .dropdown-item:hover,
+.app-header .dropdown-item:focus-visible { color: #fff; background: rgba(255, 255, 255, .07); }
+.app-header .dropdown-item.active { color: #fff; background: rgba(32, 107, 196, .35); }
+.app-header .dropdown-item.active .dropdown-item-icon { opacity: 1; }
+.app-header .dropdown-menu { background: #232d3f; border-color: var(--mw-header-line); }
 
-.app-brand { display: flex; justify-content: flex-start !important; padding-inline: .5rem; margin-right: auto; align-items: center; gap: .5rem; font-weight: 600; letter-spacing: -.01em; }
+/* Configurazione: pulsante distinto dalla navigazione di lavoro */
+.app-admin-nav .nav-link {
+  border: 1px solid var(--mw-header-line);
+  border-radius: var(--tblr-border-radius);
+  min-height: 2.25rem !important;
+  padding-block: .25rem;
+}
+.app-admin-nav .nav-item.active > .nav-link { color: #fff; border-color: var(--tblr-primary); background: rgba(32, 107, 196, .18); }
+.app-user-toggle { padding: .25rem !important; }
+.app-avatar { background: var(--tblr-primary); color: #fff; font-weight: 600; }
+.app-user-head { line-height: 1.35; padding-bottom: .5rem; }
+.app-user-head .app-user-name { color: #fff; }
+.app-user-head .app-user-role { color: rgba(255, 255, 255, .65); }
+
+/* Barra dell'area Configurazione: compare solo nelle pagine /admin */
+.app-admin-bar {
+  background: var(--tblr-bg-surface);
+  border-bottom: 1px solid var(--tblr-border-color);
+}
+.app-admin-bar > .app-container { display: flex; align-items: center; gap: 1.5rem; overflow-x: auto; }
+.app-admin-bar-label { display: inline-flex; align-items: center; gap: .375rem; font-weight: 600; white-space: nowrap; }
+.app-admin-tabs { flex-wrap: nowrap; gap: .25rem; }
+.app-admin-tabs .nav-link {
+  color: var(--tblr-secondary);
+  padding: .875rem .75rem;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.app-admin-tabs .nav-link:hover { color: var(--tblr-body-color); }
+.app-admin-tabs .nav-link.active { color: var(--tblr-primary); border-bottom-color: var(--tblr-primary); }
+
+.app-brand { display: flex; align-items: center; gap: .5rem; font-weight: 600; letter-spacing: -.01em; color: #fff; margin-right: 1.5rem; }
 .app-brand-mark {
   display: inline-grid;
   place-items: center;
@@ -70,12 +111,14 @@
 .service-picker .form-selectgroup-label { width: 100%; text-align: left; }
 .service-form-title { font-size: .95rem; font-weight: 600; }
 .search-results { max-height: 20rem; overflow-y: auto; }
-@media (min-width: 1200px) {
-  .compose-preview { position: sticky; top: 1rem; }
+/* Form e anteprima affiancati solo quando l'email (700px) entra intera; sotto si impilano */
+.compose-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+@media (min-width: 1280px) {
+  .compose-grid { grid-template-columns: minmax(26rem, 1fr) minmax(47rem, 1.15fr); }
 }
-.preview-frame-wrap { background: #f4f6fa; padding: .75rem; overflow-x: auto; }
-/* le email Opiquad sono larghe ~600px: sotto quella misura si scorre invece di tagliare il testo */
-#preview-frame { display: block; width: 100%; min-width: 640px; min-height: 480px; border: 0; background: #fff; border-radius: var(--tblr-border-radius); }
+.preview-frame-wrap { background: #edf2f7; overflow-x: auto; }
+/* larghezza minima = corpo email 700px + margini: mai testo tagliato, al massimo scorrimento su schermi stretti */
+#preview-frame { display: block; width: 100%; min-width: 740px; min-height: 480px; border: 0; background: #edf2f7; }
 
 /* Tabelle e filtri */
 .table-sort-link { color: inherit; text-decoration: none; white-space: nowrap; }
@@ -113,3 +156,24 @@ code.inline-var { white-space: nowrap; }
 /* Icone del webfont dentro i pulsanti: il gap del flex separa icona e testo, senza toccare i pulsanti solo-icona */
 .btn { gap: .375rem; }
 .btn > .ti { font-size: 1.1em; }
+
+/* Header su schermi stretti: menu, marchio, poi Configurazione (solo icona) e utente sulla stessa riga */
+@media (max-width: 991.98px) {
+  .app-header > .app-container { flex-wrap: wrap; column-gap: .5rem; }
+  .app-header .app-brand { margin-right: auto; order: 1; }
+  .app-header .navbar-toggler { order: 0; }
+  .app-header .app-header-tools { order: 2; flex-wrap: nowrap; }
+  .app-header .navbar-collapse { order: 3; flex-basis: 100%; }
+  .app-admin-nav .nav-link-title { display: none; }
+  .app-admin-nav .nav-link { padding-inline: .5rem; }
+  .app-header .navbar-collapse .nav-link { min-height: 2.75rem; }
+}
+
+/* Intestazioni tabella in maiuscolo/minuscolo normale, senza spaziatura larga */
+.table thead th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: .8125rem;
+  font-weight: 500;
+  color: var(--tblr-secondary);
+}

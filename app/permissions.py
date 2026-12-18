@@ -1,4 +1,4 @@
-"""Catalogo permessi e struttura del menu laterale."""
+"""Catalogo permessi e struttura dei menu."""
 
 from __future__ import annotations
 
@@ -86,40 +86,58 @@ MENU: list[MenuItem] = [
         "Magazzino",
         "ti-building-warehouse",
         children=[
-            MenuItem("Prodotti", href="/magazzino/prodotti", permission="magazzino.manage_products"),
-            MenuItem("Assegnazioni", href="/magazzino/assegnazioni", permission="magazzino.manage_assignments"),
-            MenuItem("Clienti", href="/magazzino/clienti", permission="magazzino.manage_customers"),
-            MenuItem("Garanzie", href="/magazzino/garanzie", permission="magazzino.manage_warranties"),
-            MenuItem("Categorie", href="/magazzino/categorie", permission="magazzino.manage_categories"),
-            MenuItem("Tipi di garanzia", href="/magazzino/tipi-garanzia", permission="magazzino.manage_warranty_types"),
-            MenuItem("Registro", href="/magazzino/registro", permission="magazzino.view_logs"),
+            MenuItem("Prodotti", "ti-package", href="/magazzino/prodotti", permission="magazzino.manage_products"),
+            MenuItem(
+                "Assegnazioni",
+                "ti-arrows-exchange",
+                href="/magazzino/assegnazioni",
+                permission="magazzino.manage_assignments",
+            ),
+            MenuItem("Clienti", "ti-building", href="/magazzino/clienti", permission="magazzino.manage_customers"),
+            MenuItem(
+                "Garanzie",
+                "ti-shield-check",
+                href="/magazzino/garanzie",
+                permission="magazzino.manage_warranties",
+            ),
+            MenuItem("Categorie", "ti-category", href="/magazzino/categorie", permission="magazzino.manage_categories"),
+            MenuItem(
+                "Tipi di garanzia",
+                "ti-certificate",
+                href="/magazzino/tipi-garanzia",
+                permission="magazzino.manage_warranty_types",
+            ),
+            MenuItem("Registro", "ti-history", href="/magazzino/registro", permission="magazzino.view_logs"),
         ],
     ),
     MenuItem(
         "Strumenti",
         "ti-tool",
         children=[
-            MenuItem("Acronis Meter", href="/strumenti/acronis", permission="acronis.use"),
-            MenuItem("Proxmox FastCheck", href="/strumenti/proxmox", permission="proxmox.use"),
-        ],
-    ),
-    MenuItem(
-        "Impostazioni",
-        "ti-settings",
-        children=[
-            MenuItem("Servizi email", href="/admin/servizi", permission="mailwriter2.manage_services"),
-            MenuItem("Destinatari", href="/admin/destinatari", permission="mailwriter2.manage_recipients"),
-            MenuItem("Utenti", href="/admin/utenti", permission="users.manage"),
-            MenuItem("Default strumenti", href="/admin/strumenti", permission="acronis.manage"),
-            MenuItem("Log", href="/admin/log", permission="logs.view"),
+            MenuItem("Acronis Meter", "ti-cloud-data-connection", href="/strumenti/acronis", permission="acronis.use"),
+            MenuItem("Proxmox FastCheck", "ti-server", href="/strumenti/proxmox", permission="proxmox.use"),
         ],
     ),
 ]
 
+# Area di configurazione: sta a destra nell'header, separata dal lavoro quotidiano.
+ADMIN_MENU = MenuItem(
+    "Configurazione",
+    "ti-adjustments-horizontal",
+    match="/admin",
+    children=[
+        MenuItem("Servizi email", "ti-template", "/admin/servizi", "mailwriter2.manage_services"),
+        MenuItem("Destinatari", "ti-address-book", "/admin/destinatari", "mailwriter2.manage_recipients"),
+        MenuItem("Utenti e permessi", "ti-users", "/admin/utenti", "users.manage"),
+        MenuItem("Default strumenti", "ti-settings-cog", "/admin/strumenti", "acronis.manage"),
+        MenuItem("Log attività", "ti-history", "/admin/log", "logs.view"),
+    ],
+)
+
 
 def first_allowed_url(user) -> str:
     """Prima pagina a cui l'utente ha accesso (destinazione dopo il login)."""
-    for item in MENU:
+    for item in [*MENU, ADMIN_MENU]:
         if not item.is_visible(user):
             continue
         if item.href:
