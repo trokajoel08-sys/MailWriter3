@@ -231,6 +231,8 @@ body.has-dialog { overflow: hidden; }
 .span-4 .field, .span-6 .field.w-half { grid-column: span 12; }
 .span-6 .field.w-quarter { grid-column: span 6; }
 .span-6 .field.w-third, .span-6 .field.w-auto { grid-column: span 6; }
+/* La password ha tre pulsanti accanto: nelle card a metà larghezza prende tutta la riga */
+.span-6 .field.t-password { grid-column: span 12; }
 .field .form-label { margin-bottom: 6px; }
 .file-drop { display: grid; gap: 6px; }
 

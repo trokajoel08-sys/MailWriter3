@@ -151,7 +151,7 @@
             </header>
             <div class="field-grid">
               <template x-for="field in fieldsOf(sid)" :key="sid + field.id">
-                <div class="field" :class="'w-' + field.width" x-show="fieldVisible(sid, field)">
+                <div class="field" :class="'w-' + field.width + ' t-' + field.type" x-show="fieldVisible(sid, field)">
                   <label class="form-label" :class="{ required: field.required }" :for="inputId(sid, field)" x-text="field.label"></label>
 
                   <template x-if="field.type === 'textarea'">
