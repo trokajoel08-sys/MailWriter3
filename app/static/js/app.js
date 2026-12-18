@@ -90,23 +90,12 @@
   }
 
   // Scrive l'HTML dell'email in un iframe e lo adatta all'altezza del contenuto
-  // Preview-only style: lets the mail use the whole frame width. It is
-  // removed again by readFrame, so the sent email keeps its own layout.
-  const FLUID_ID = "mw-preview-fluid";
-  const FLUID_CSS = "table.inner-body, table.footer { width: 100% !important; max-width: none !important; }";
-
-  function writeFrame(frame, html, { editable = false, fluid = false } = {}) {
+  function writeFrame(frame, html, { editable = false } = {}) {
     if (!frame) return;
     const doc = frame.contentDocument;
     doc.open();
     doc.write(html || "<!doctype html><html><body></body></html>");
     doc.close();
-    if (fluid && doc.head) {
-      const style = doc.createElement("style");
-      style.id = FLUID_ID;
-      style.textContent = FLUID_CSS;
-      doc.head.appendChild(style);
-    }
     doc.designMode = editable ? "on" : "off";
     const fit = () => {
       const height = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
@@ -121,10 +110,7 @@
   function readFrame(frame) {
     const doc = frame?.contentDocument;
     if (!doc) return "";
-    const root = doc.documentElement.cloneNode(true);
-    const fluid = root.querySelector("#" + FLUID_ID);
-    if (fluid) fluid.remove();
-    return "<!DOCTYPE html>" + root.outerHTML;
+    return "<!DOCTYPE html>" + doc.documentElement.outerHTML;
   }
 
   function initTheme() {

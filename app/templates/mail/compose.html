@@ -235,17 +235,17 @@
           <i class="ti ti-x"></i></button>
       </header>
       <div class="preview-body">
-        <p class="preview-hint"><i class="ti ti-pencil" aria-hidden="true"></i>Puoi correggere il testo direttamente qui sotto prima dell'invio.</p>
-        <iframe class="preview-frame" x-ref="frame" title="Testo dell'email"></iframe>
+        <div class="preview-box">
+          <iframe class="preview-frame" x-ref="frame" title="Testo dell'email"></iframe>
+        </div>
       </div>
       <footer class="preview-foot">
         <span class="text-secondary small" x-show="!config.smtp_ready">SMTP non configurato: l'invio non è disponibile.</span>
-        <button type="button" class="btn btn-ghost-secondary ms-auto" @click="closePreview()">
-          <i class="ti ti-arrow-left" aria-hidden="true"></i>Torna ai campi</button>
-        <button type="button" class="btn btn-primary" :disabled="sending || !config.smtp_ready" @click="send()">
+        <button type="button" class="btn btn-primary ms-auto" :disabled="sending || !config.smtp_ready" @click="send()">
           <span class="spinner-border spinner-border-sm" x-show="sending" x-cloak></span>
           <i class="ti ti-send" x-show="!sending" aria-hidden="true"></i>Invia email
         </button>
+        <button type="button" class="btn btn-secondary" @click="closePreview()">Chiudi</button>
       </footer>
     </div>
   </dialog>
