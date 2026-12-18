@@ -198,7 +198,7 @@ body.has-dialog { overflow: hidden; }
 .preview-title { font-size: 1rem; font-weight: 600; margin: 0; }
 .preview-body { flex: 1; overflow: auto; background: #edf2f7; padding: 16px; }
 .preview-hint { display: flex; align-items: center; gap: 6px; justify-content: center; margin: 0 0 12px; color: #52606d; font-size: .8125rem; }
-.preview-frame { display: block; width: 100%; max-width: 680px; min-height: 480px; margin: 0 auto; border: 0; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+.preview-frame { display: block; width: 100%; min-height: 480px; margin: 0; border: 0; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
 .preview-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--mw-line); }
 @media (max-width: 575.98px) {
   .preview-dialog { width: 100vw; height: 100vh; }

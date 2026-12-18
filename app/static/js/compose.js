@@ -422,7 +422,7 @@ document.addEventListener("alpine:init", () => {
       this.previewCc = res.cc || [];
       this.$refs.dialog.showModal();
       document.body.classList.add("has-dialog");
-      this.$nextTick(() => window.MW.writeFrame(this.$refs.frame, this.html, { editable: true }));
+      this.$nextTick(() => window.MW.writeFrame(this.$refs.frame, this.html, { editable: true, fluid: true }));
     },
     closePreview() {
       if (this.$refs.dialog.open) this.$refs.dialog.close();
