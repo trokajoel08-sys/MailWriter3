@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
 from app.core.web import render, require
+from app.mail.schema import ACTIONS
 from app.models import AppLog, Recipient, User
 
 router = APIRouter()
@@ -66,7 +67,7 @@ async def mail_stats(db: AsyncSession, today: date | None = None) -> dict:
         "daily": daily,
         "max_daily": max((d["count"] for d in daily), default=0),
         "top_services": by_service.most_common(8),
-        "by_action": [(a, by_action.get(a, 0)) for a in ("attivazione", "modifica", "disdetta")],
+        "by_action": [(label, by_action.get(key, 0)) for key, label in ACTIONS.items()],
         "top_users": by_user.most_common(5),
         "top_recipients": [(email, count) for email, count in top_recipients],
     }

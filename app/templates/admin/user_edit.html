@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% set v_role = values.role if values else (target.role if target else 'user') %}
+{% set v_perms = values.permissions if values else (target.permissions or [] if target else []) %}
+{% set v_active = values.is_active if values else (target.is_active if target else true) %}
+{% block title %}{{ target.username if target else 'Nuovo utente' }}{% endblock %}
+{% block actions %}<a href="/admin/utenti" class="btn btn-ghost-secondary"><i class="ti ti-arrow-left" aria-hidden="true"></i>Utenti</a>{% endblock %}
+{% block content %}
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/admin/utenti/salva" class="user-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if target %}<input type="hidden" name="id" value="{{ target.id }}">{% endif %}
+  <section class="panel p-4">
+    <h2 class="panel-title mb-3">Account</h2>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label{{ ' required' if not target }}" for="username">Nome utente</label>
+        {% if target %}
+          <input class="form-control" id="username" value="{{ target.username }}" disabled>
+        {% else %}
+          <input class="form-control" id="username" name="username" value="{{ values.username if values else '' }}" autocomplete="off" required>
+        {% endif %}
+      </div>
+      <div class="col-md-6">
+        {% if target and target.sso_user %}
+          <span class="form-label">Password</span>
+          <p class="text-secondary mb-0 pt-2">Accesso tramite SSO Opiquad, nessuna password locale</p>
+        {% else %}
+          <label class="form-label{{ ' required' if not target }}" for="password">{{ 'Nuova password' if target else 'Password' }}</label>
+          <input class="form-control" type="password" id="password" name="password" minlength="10" autocomplete="new-password" {{ 'required' if not target }}>
+          <div class="form-hint">{{ 'Lascia vuoto per non cambiarla. ' if target }}Almeno 10 caratteri</div>
+        {% endif %}
+      </div>
+      <div class="col-md-6">
+        <span class="form-label">Ruolo</span>
+        <div class="form-selectgroup">
+          <label class="form-selectgroup-item"><input type="radio" name="role" value="user" class="form-selectgroup-input" {{ 'checked' if v_role != 'admin' }}><span class="form-selectgroup-label">Operatore</span></label>
+          <label class="form-selectgroup-item"><input type="radio" name="role" value="admin" class="form-selectgroup-input" {{ 'checked' if v_role == 'admin' }}><span class="form-selectgroup-label">Amministratore</span></label>
+        </div>
+        <div class="form-hint">L'amministratore ha tutti i permessi</div>
+      </div>
+      <div class="col-md-6">
+        <span class="form-label">Stato</span>
+        <label class="form-check form-switch mt-2">
+          <input class="form-check-input" type="checkbox" name="is_active" value="1" {{ 'checked' if v_active }}>
+          <span class="form-check-label">Può accedere</span>
+        </label>
+      </div>
+    </div>
+  </section>
+  <section class="panel p-4">
+    <h2 class="panel-title mb-1">Permessi</h2>
+    <p class="text-secondary small mb-3">Valgono per gli operatori</p>
+    <div class="perm-grid">
+      {% for group, perms in groups.items() %}
+      <fieldset class="perm-group">
+        <legend>{{ group }}</legend>
+        {% for key, label in perms.items() %}
+        <label class="form-check">
+          <input class="form-check-input" type="checkbox" name="permissions" value="{{ key }}" {{ 'checked' if key in v_perms }}>
+          <span class="form-check-label">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+    </div>
+  </section>
+  <div class="form-actions">
+    <button class="btn btn-primary"><i class="ti ti-device-floppy" aria-hidden="true"></i>Salva utente</button>
+    <a href="/admin/utenti" class="btn btn-ghost-secondary">Annulla</a>
+    {% if target and target.id != user.id %}
+    <button class="btn btn-ghost-danger ms-auto" form="delete-user"><i class="ti ti-trash" aria-hidden="true"></i>Elimina utente</button>
+    {% endif %}
+  </div>
+</form>
+{% if target and target.id != user.id %}
+<form id="delete-user" method="post" action="/admin/utenti/{{ target.id }}/elimina" data-confirm="Eliminare l'utente {{ target.username }}?">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+</form>
+{% endif %}
+{% endblock %}

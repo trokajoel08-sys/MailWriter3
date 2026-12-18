@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Destinatari{% endblock %}
+{% block subtitle %}<p class="app-subtitle">Indirizzi già usati, proposti mentre scrivi il destinatario. Il commerciale non viene registrato.</p>{% endblock %}
+{% block content %}
+<form class="toolbar" method="get" role="search">
+  <div class="input-icon toolbar-search">
+    <span class="input-icon-addon"><i class="ti ti-search" aria-hidden="true"></i></span>
+    <input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Cerca indirizzo" aria-label="Cerca indirizzo">
+  </div>
+  <button class="btn">Cerca</button>
+  {% if q %}<a class="btn btn-ghost-secondary" href="/admin/destinatari">Azzera</a>{% endif %}
+</form>
+<div class="panel table-panel">
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table table-vcenter">
+      <thead><tr><th>Indirizzo</th><th class="text-end">Invii</th><th>Primo invio</th><th>Ultimo invio</th><th class="w-1"></th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="text-break">{{ r.email }}</td>
+          <td class="text-end">{{ r.send_count }}</td>
+          <td class="text-secondary">{{ r.created_at | date }}</td>
+          <td class="text-secondary">{{ r.updated_at | date }}</td>
+          <td>
+            <form method="post" action="/admin/destinatari/elimina" data-confirm="Togliere {{ r.email }} dallo storico?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="email" value="{{ r.email }}">
+              <button class="btn btn-ghost-danger btn-icon btn-sm" aria-label="Togli {{ r.email }} dallo storico"><i class="ti ti-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-note">{{ 'Nessun indirizzo trovato per «' ~ q ~ '»' if q else 'Lo storico si riempie con gli invii' }}</p>
+  {% endif %}
+</div>
+{% include "partials/pagination.html" %}
+{% endblock %}
