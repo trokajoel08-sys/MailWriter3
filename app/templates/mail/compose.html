@@ -67,7 +67,7 @@
         <div class="card-header">
           <h2 class="card-title"><span class="step-number">2</span> Cosa comunicare</h2>
           <div class="card-actions">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Tipo di email">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Tipo di email" data-slide>
               <input type="radio" class="btn-check" name="mode" id="mode-standard" value="standard" checked>
               <label class="btn" for="mode-standard">Servizi</label>
               <input type="radio" class="btn-check" name="mode" id="mode-exclusive" value="exclusive" {{ 'disabled' if not exclusive }}>
@@ -78,7 +78,7 @@
         <div class="card-body" id="pane-standard">
           <div class="mb-3">
             <div class="form-label">Operazione</div>
-            <div class="btn-group w-100" role="group" aria-label="Operazione">
+            <div class="btn-group w-100" role="group" aria-label="Operazione" data-slide>
               {% for key, label in actions.items() %}
                 <input type="radio" class="btn-check" name="action" id="action-{{ key }}" value="{{ key }}" {{ 'checked' if loop.first }}>
                 <label class="btn" for="action-{{ key }}">{{ label }}</label>
@@ -136,6 +136,13 @@
   <!-- Anteprima -->
   <div class="compose-preview-col">
     <div class="card compose-preview">
+      <div class="preview-loading" id="preview-loading" hidden>
+        <div class="mw-progress" aria-hidden="true"></div>
+        <div class="preview-loading-label" role="status">
+          <span class="mw-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="mw-shimmer">Preparo l'anteprima</span>
+        </div>
+      </div>
       <div class="card-header">
         <h2 class="card-title">Anteprima</h2>
         <div class="card-actions text-secondary small" id="preview-meta"></div>

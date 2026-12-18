@@ -20,6 +20,7 @@
   const previewMeta = document.getElementById("preview-meta");
   const previewHint = document.getElementById("preview-hint");
   const frame = document.getElementById("preview-frame");
+  const previewLoading = document.getElementById("preview-loading");
   const subject = document.getElementById("subject");
   const btnPreview = document.getElementById("btn-preview");
   const btnSend = document.getElementById("btn-send");
@@ -193,7 +194,9 @@
     event.preventDefault();
     clearErrors();
     btnPreview.classList.add("btn-loading");
+    previewLoading.hidden = false;
     const { ok, data } = await request("/compose/preview", { method: "POST", body: collect() });
+    previewLoading.hidden = true;
     btnPreview.classList.remove("btn-loading");
     if (!ok) {
       showErrors(data.errors);

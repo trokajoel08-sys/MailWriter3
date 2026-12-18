@@ -97,7 +97,7 @@
   <nav class="app-admin-bar d-print-none" aria-label="Configurazione">
     <div class="container-xl app-container">
       <span class="app-admin-bar-label"><i class="ti ti-adjustments-horizontal"></i> Configurazione</span>
-      <ul class="nav app-admin-tabs">
+      <ul class="nav app-admin-tabs" data-slide="line">
         {% for child in ADMIN_MENU.visible_children(user) %}
           <li class="nav-item">
             <a class="nav-link{{ ' active' if child.is_active(path) }}" href="{{ child.href }}"
