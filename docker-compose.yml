@@ -1,0 +1,88 @@
+# Stack per Portainer (Stacks › Add stack › Repository o Web editor).
+# Le variabili ${...} si impostano nella sezione "Environment variables" dello stack
+# oppure in un file .env accanto a questo compose (vedi .env.example). Nessun segreto è scritto qui.
+
+services:
+  app:
+    image: ${MAILWRITER_IMAGE:-ghcr.io/trokajoel08-sys/mailwriter3:latest}
+    build: .
+    container_name: mailwriter3
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Imposta SECRET_KEY (stringa casuale lunga)}
+      SESSION_HTTPS_ONLY: ${SESSION_HTTPS_ONLY:-false}
+      TZ: ${TZ:-Europe/Rome}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-mailwriter}
+      DB_USER: ${DB_USER:-mailwriter}
+      DB_PASSWORD: ${DB_PASSWORD:?Imposta DB_PASSWORD}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-25}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-none}
+      MAIL_DEFAULT_SENDER: ${MAIL_DEFAULT_SENDER:-noreply@opiquad.it}
+      MAIL_SENDER_NAME: ${MAIL_SENDER_NAME:-Opiquad SPA}
+      MAIL_DEFAULT_CC: ${MAIL_DEFAULT_CC:-commerciale@opiquad.it}
+      MAIL_BCC: ${MAIL_BCC-datic@promo.it}
+      NEXTCLOUD_BASE_URL: ${NEXTCLOUD_BASE_URL:-}
+      NEXTCLOUD_USERNAME: ${NEXTCLOUD_USERNAME:-}
+      NEXTCLOUD_PASSWORD: ${NEXTCLOUD_PASSWORD:-}
+      NEXTCLOUD_VERIFY_TLS: ${NEXTCLOUD_VERIFY_TLS:-true}
+      ATTACHMENT_MAX_MB: ${ATTACHMENT_MAX_MB:-20}
+      SSO_LOGIN_ENABLED: ${SSO_LOGIN_ENABLED:-true}
+      SSO_API_URL: ${SSO_API_URL:-https://sso.opiquad.it/api/graphql}
+      SSO_CLIENT: ${SSO_CLIENT:-leap}
+      SSO_USER_EMAIL: ${SSO_USER_EMAIL:-}
+      SSO_USER_PASSWORD: ${SSO_USER_PASSWORD:-}
+      SSO_TOTP_SECRET: ${SSO_TOTP_SECRET:-}
+      SSO_TEMPLATE_USER: ${SSO_TEMPLATE_USER:-test}
+      OPIQUAD_API_URL: ${OPIQUAD_API_URL:-https://leap.opiquad.it/api/graphql}
+      ACRONIS_CLIENT_ID: ${ACRONIS_CLIENT_ID:-}
+      ACRONIS_CLIENT_SECRET: ${ACRONIS_CLIENT_SECRET:-}
+      ACRONIS_DATACENTER_URL: ${ACRONIS_DATACENTER_URL:-}
+      ACRONIS_ROOT_TENANT_ID: ${ACRONIS_ROOT_TENANT_ID:-}
+      PROXMOX_API_URL_SIZIANO: ${PROXMOX_API_URL_SIZIANO:-}
+      PROXMOX_API_TOKEN_ID_SIZIANO: ${PROXMOX_API_TOKEN_ID_SIZIANO:-}
+      PROXMOX_API_TOKEN_SECRET_SIZIANO: ${PROXMOX_API_TOKEN_SECRET_SIZIANO:-}
+      PROXMOX_API_URL_MERATE: ${PROXMOX_API_URL_MERATE:-}
+      PROXMOX_API_TOKEN_ID_MERATE: ${PROXMOX_API_TOKEN_ID_MERATE:-}
+      PROXMOX_API_TOKEN_SECRET_MERATE: ${PROXMOX_API_TOKEN_SECRET_MERATE:-}
+      PROXMOX_VERIFY_TLS: ${PROXMOX_VERIFY_TLS:-false}
+    networks: [internal]
+
+  db:
+    image: mariadb:11.4
+    container_name: mailwriter3-db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-mailwriter}
+      MARIADB_USER: ${DB_USER:-mailwriter}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Imposta DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Imposta DB_ROOT_PASSWORD}
+      TZ: ${TZ:-Europe/Rome}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [internal]
+
+volumes:
+  db_data:
+
+networks:
+  internal:

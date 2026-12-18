@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import csrf, pagination, sort_th, empty, select_options, confirm_post with context %}
+{% block title %}Garanzie{% endblock %}
+{% block content %}
+{% set back = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
+<form method="get" class="card mb-3 filters">
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2">
+        <label class="form-label" for="f-serial">Seriale</label>
+        <input class="form-control" id="f-serial" name="serial" value="{{ q.get('serial', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="f-customer">Cliente (assegnazione attiva)</label>
+        <select class="form-select" id="f-customer" name="customer_id" data-autosubmit>
+          {{ select_options(zip(customers | map(attribute='id'), customers | map(attribute='name')), q.get('customer_id', ''), 'Tutti') }}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" for="f-type">Tipo</label>
+        <select class="form-select" id="f-type" name="warranty_type_id" data-autosubmit>
+          {{ select_options(zip(warranty_types | map(attribute='id'), warranty_types | map(attribute='name')), q.get('warranty_type_id', ''), 'Tutti') }}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" for="f-status">Stato</label>
+        <select class="form-select" id="f-status" name="status" data-autosubmit>
+          {{ select_options(WARRANTY_STATUSES.items(), q.get('status', ''), 'Tutti') }}
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label class="form-label" for="f-from">Fine dal</label>
+        <input class="form-control" type="date" id="f-from" name="date_from" value="{{ q.get('date_from', '') }}">
+      </div>
+      <div class="col-md-1">
+        <label class="form-label" for="f-to">al</label>
+        <input class="form-control" type="date" id="f-to" name="date_to" value="{{ q.get('date_to', '') }}">
+      </div>
+      <div class="col-md-1"><button class="btn btn-primary w-100" aria-label="Filtra"><i class="ti ti-search"></i></button></div>
+    </div>
+    {% if q %}<div class="mt-2 small"><a href="/magazzino/garanzie">Azzera filtri</a></div>{% endif %}
+  </div>
+</form>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card">
+      {% if result.items %}
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead>
+            <tr>
+              {{ sort_th('Seriale', 'serial_number') }}
+              {{ sort_th('Tipo', 'type') }}
+              {{ sort_th('Inizio', 'start_date') }}
+              {{ sort_th('Fine', 'end_date') }}
+              <th>Stato</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for w in result.items %}
+            <tr>
+              <td><a href="/magazzino/prodotti/{{ w.product_id }}" class="font-monospace">{{ w.product.serial_number }}</a>
+                {% if w.notes %}<span class="d-block small text-secondary">{{ w.notes }}</span>{% endif %}</td>
+              <td>{{ w.warranty_type.name }}</td>
+              <td class="text-nowrap">{{ w.start_date | date }}</td>
+              <td class="text-nowrap">{{ w.end_date | date }}</td>
+              <td>{{ w.status_on(today) | status_badge }}</td>
+              <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-sm btn-ghost-secondary" data-fill-target="#warranty-form"
+                        data-fill='{{ {"id": w.id, "serial": w.product.serial_number, "warranty_type_id": w.warranty_type_id, "start_date": w.start_date.isoformat(), "end_date": w.end_date.isoformat(), "notes": w.notes or ""} | tojson }}'>Modifica</button>
+                {{ confirm_post('/magazzino/garanzie/%s/elimina' % w.id, 'Elimina', 'Eliminare questa garanzia?', extra={'back': back}) }}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {{ pagination(result, 'garanzie') }}
+      {% elif q %}
+        {{ empty('ti-search', 'Nessuna garanzia con questi filtri', '', '/magazzino/garanzie', 'Azzera filtri') }}
+      {% else %}
+        {{ empty('ti-shield-check', 'Nessuna garanzia registrata', 'Aggiungi una garanzia dal modulo qui a fianco, dalla scheda prodotto o durante una vendita.') }}
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-xl-4">
+    {% if warranty_types %}
+    <form method="post" class="card" id="warranty-form">
+      {{ csrf() }}
+      <input type="hidden" name="id" value="">
+      <div class="card-header"><h2 class="card-title">Registra garanzia</h2></div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label required" for="g-serial">Seriale</label>
+          <input class="form-control font-monospace" id="g-serial" name="serial" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label required" for="g-type">Tipo</label>
+          <select class="form-select" id="g-type" name="warranty_type_id" required>
+            {% for wt in warranty_types %}<option value="{{ wt.id }}">{{ wt.name }}{% if wt.duration_months %} ({{ wt.duration_months }} mesi){% endif %}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label required" for="g-start">Inizio</label>
+            <input class="form-control" type="date" id="g-start" name="start_date" value="{{ today.isoformat() }}" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="g-end">Fine</label>
+            <input class="form-control" type="date" id="g-end" name="end_date">
+          </div>
+          <div class="col-12"><small class="form-hint">Fine vuota: calcolata dalla durata del tipo.</small></div>
+        </div>
+        <div>
+          <label class="form-label" for="g-notes">Note</label>
+          <input class="form-control" id="g-notes" name="notes">
+        </div>
+      </div>
+      <div class="card-footer d-flex">
+        <button type="reset" class="btn btn-ghost-secondary" onclick="this.form.elements.id.value=''">Svuota</button>
+        <button class="btn btn-primary ms-auto">Salva</button>
+      </div>
+    </form>
+    {% else %}
+      <div class="card">{{ empty('ti-shield', 'Nessun tipo di garanzia', 'Definisci prima i tipi (es. «Fortinet FortiCare 12 mesi»).', '/magazzino/tipi-garanzia', 'Crea un tipo') }}</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

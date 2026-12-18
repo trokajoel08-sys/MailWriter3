@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import csrf, confirm_post, empty with context %}
+{% block title %}Categorie{% endblock %}
+{% block subtitle %}<div class="text-secondary mt-1">Ogni categoria definisce gli attributi dei suoi prodotti (marca, modello, porte…).</div>{% endblock %}
+{% block content %}
+<form method="post" class="card mb-4">
+  {{ csrf() }}
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label" for="new-type">Nuova categoria</label>
+        <input class="form-control" id="new-type" name="name" placeholder="Es. Firewall" required maxlength="100">
+      </div>
+      <div class="col-auto"><button class="btn btn-primary"><i class="ti ti-plus"></i> Crea</button></div>
+    </div>
+  </div>
+</form>
+
+{% for t in types %}
+<div class="card mb-3" id="tipo-{{ t.id }}">
+  <div class="card-header">
+    <form method="post" action="/magazzino/categorie/{{ t.id }}/rinomina" class="d-flex gap-2 align-items-center flex-grow-1 me-2">
+      {{ csrf() }}
+      <input class="form-control form-control-flush h3 m-0 fw-semibold" name="name" value="{{ t.name }}" aria-label="Nome categoria" required maxlength="100">
+      <button class="btn btn-sm btn-ghost-secondary">Rinomina</button>
+    </form>
+    <div class="card-actions">
+      <a class="btn btn-sm btn-ghost-primary" href="/magazzino/prodotti?type_id={{ t.id }}">Prodotti</a>
+      {{ confirm_post('/magazzino/categorie/%s/elimina' % t.id, 'Elimina', 'Eliminare la categoria «%s»? Si può solo se non ha prodotti.' % t.name) }}
+    </div>
+  </div>
+  <div class="card-body">
+    {% if t.attributes %}
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for attr in t.attributes %}
+          <span class="badge bg-secondary-lt d-inline-flex align-items-center gap-1 py-1 ps-2 pe-1">
+            {{ attr.attribute_name }}
+            <form method="post" action="/magazzino/attributi/{{ attr.id }}/elimina" class="d-inline" data-confirm="Eliminare l'attributo «{{ attr.attribute_name }}»?">
+              {{ csrf() }}<input type="hidden" name="type_id" value="{{ t.id }}">
+              <button class="btn btn-icon btn-sm btn-ghost-secondary p-0" style="width:1.1rem;height:1.1rem" aria-label="Elimina {{ attr.attribute_name }}"><i class="ti ti-x"></i></button>
+            </form>
+          </span>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-secondary">Nessun attributo: aggiungine almeno uno per distinguere i modelli.</p>
+    {% endif %}
+    <form method="post" action="/magazzino/categorie/{{ t.id }}/attributi" class="d-flex gap-2" style="max-width: 28rem">
+      {{ csrf() }}
+      <input class="form-control form-control-sm" name="name" placeholder="Nuovo attributo, es. Modello" required maxlength="100" aria-label="Nuovo attributo">
+      <button class="btn btn-sm">Aggiungi</button>
+    </form>
+  </div>
+</div>
+{% else %}
+  <div class="card">{{ empty('ti-category', 'Nessuna categoria', 'Crea la prima categoria qui sopra, ad esempio «Firewall» o «Switch».') }}</div>
+{% endfor %}
+{% endblock %}

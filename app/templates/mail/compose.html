@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Scrivi email{% endblock %}
+{% block subtitle %}<div class="text-secondary mt-1">Compila i servizi, controlla l'anteprima e invia al cliente.</div>{% endblock %}
+{% block actions %}
+  <button type="button" class="btn btn-ghost-secondary" id="reset-form"><i class="ti ti-eraser"></i> Ricomincia</button>
+{% endblock %}
+{% block content %}
+{% if not smtp_ready %}
+  <div class="alert alert-warning">
+    Il server di posta non è configurato (variabile <code>SMTP_HOST</code>): puoi preparare l'anteprima ma non inviare.
+  </div>
+{% endif %}
+
+<div class="row g-4 compose" id="compose"
+     data-services="{{ services_json }}" data-note-field="{{ note_field_json }}"
+     data-smtp="{{ 'true' if smtp_ready else 'false' }}">
+  <div class="col-xl-6">
+    <form id="compose-form" novalidate autocomplete="off">
+      <!-- 1. Destinatari -->
+      <div class="card mb-3">
+        <div class="card-header"><h2 class="card-title"><span class="step-number">1</span> Destinatari</h2></div>
+        <div class="card-body">
+          {% if opiquad_enabled %}
+          <div class="mb-3 position-relative">
+            <label class="form-label" for="customer-search">Cerca il cliente nel gestionale</label>
+            <div class="input-icon">
+              <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+              <input class="form-control" id="customer-search" placeholder="Ragione sociale, almeno 3 lettere" autocomplete="off">
+            </div>
+            <div class="dropdown-menu w-100 search-results" id="customer-results"></div>
+            <div class="form-hint" id="customer-picked"></div>
+            <div class="d-flex flex-wrap gap-2 mt-2" id="customer-emails"></div>
+          </div>
+          {% endif %}
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label required" for="recipient">Destinatario</label>
+              <input class="form-control" id="recipient" name="recipient" type="email" list="recipient-suggestions"
+                     placeholder="cliente@azienda.it" required>
+              <datalist id="recipient-suggestions"></datalist>
+              <div class="invalid-feedback" data-error-for="_mail.recipient"></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required" for="sender">Mittente</label>
+              <input class="form-control" id="sender" name="sender" type="email" value="{{ default_sender }}" required>
+              <div class="invalid-feedback" data-error-for="_mail.sender"></div>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="cc">Copia conoscenza</label>
+              <input class="form-control" id="cc" name="cc" value="{{ default_cc }}" placeholder="separa più indirizzi con una virgola">
+              <div class="invalid-feedback" data-error-for="_mail.cc"></div>
+              <small class="form-hint">Alcuni servizi tolgono in automatico {{ default_cc }} dalla copia.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Cosa comunicare -->
+      <div class="card mb-3">
+        <div class="card-header">
+          <h2 class="card-title"><span class="step-number">2</span> Cosa comunicare</h2>
+          <div class="card-actions">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Tipo di email">
+              <input type="radio" class="btn-check" name="mode" id="mode-standard" value="standard" checked>
+              <label class="btn" for="mode-standard">Servizi</label>
+              <input type="radio" class="btn-check" name="mode" id="mode-exclusive" value="exclusive" {{ 'disabled' if not exclusive }}>
+              <label class="btn" for="mode-exclusive">Comunicazione dedicata</label>
+            </div>
+          </div>
+        </div>
+        <div class="card-body" id="pane-standard">
+          <div class="mb-3">
+            <div class="form-label">Operazione</div>
+            <div class="btn-group w-100" role="group" aria-label="Operazione">
+              {% for key, label in actions.items() %}
+                <input type="radio" class="btn-check" name="action" id="action-{{ key }}" value="{{ key }}" {{ 'checked' if loop.first }}>
+                <label class="btn" for="action-{{ key }}">{{ label }}</label>
+              {% endfor %}
+            </div>
+          </div>
+          {% if standard %}
+          <div class="form-label">Servizi</div>
+          <div class="service-picker">
+            {% for svc in standard %}
+              <label class="form-selectgroup-item">
+                <input type="checkbox" class="form-selectgroup-input" name="service" value="{{ svc.id }}">
+                <span class="form-selectgroup-label">{{ svc.name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          {% else %}
+            <p class="text-secondary mb-0">Nessun servizio attivo. Un amministratore può abilitarli da Impostazioni › Servizi email.</p>
+          {% endif %}
+        </div>
+        <div class="card-body d-none" id="pane-exclusive">
+          <label class="form-label" for="exclusive-service">Comunicazione</label>
+          <select class="form-select" id="exclusive-service">
+            <option value="">Scegli il tipo di comunicazione…</option>
+            {% for svc in exclusive %}<option value="{{ svc.id }}">{{ svc.name }}</option>{% endfor %}
+          </select>
+          <small class="form-hint">Una comunicazione dedicata viene inviata da sola, senza altri servizi.</small>
+        </div>
+      </div>
+
+      <!-- 3. Dettagli -->
+      <div class="card mb-3">
+        <div class="card-header"><h2 class="card-title"><span class="step-number">3</span> Dettagli</h2></div>
+        <div id="service-forms">
+          <div class="card-body text-secondary" id="details-empty">
+            Seleziona uno o più servizi: qui compariranno i campi da compilare.
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 align-items-center">
+        <button type="submit" class="btn btn-primary" id="btn-preview"><i class="ti ti-eye"></i> Genera anteprima</button>
+        <span class="text-secondary small" id="preview-hint"></span>
+      </div>
+    </form>
+  </div>
+
+  <!-- Anteprima -->
+  <div class="col-xl-6">
+    <div class="card compose-preview">
+      <div class="card-header">
+        <h2 class="card-title">Anteprima</h2>
+        <div class="card-actions text-secondary small" id="preview-meta"></div>
+      </div>
+      <div class="card-body" id="preview-empty">
+        <div class="empty py-4">
+          <div class="empty-icon"><i class="ti ti-mail-opened"></i></div>
+          <p class="empty-title">Ancora nessuna anteprima</p>
+          <p class="empty-subtitle text-secondary">Compila i passaggi a sinistra e premi «Genera anteprima». Potrai correggere il testo direttamente qui prima di inviarlo.</p>
+        </div>
+      </div>
+      <div class="d-none" id="preview-ready">
+        <div class="card-body border-bottom">
+          <label class="form-label" for="subject">Oggetto</label>
+          <input class="form-control" id="subject">
+        </div>
+        <div class="preview-frame-wrap">
+          <iframe id="preview-frame" title="Anteprima email modificabile" sandbox="allow-same-origin"></iframe>
+        </div>
+        <div class="card-footer d-flex align-items-center gap-2">
+          <span class="text-secondary small"><i class="ti ti-pencil"></i> Clicca nel testo per modificarlo.</span>
+          <button type="button" class="btn btn-success ms-auto" id="btn-send" {{ 'disabled' if not smtp_ready }}>
+            <i class="ti ti-send"></i> Invia email
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<template id="tpl-service-card">
+  <div class="card-body border-top service-form">
+    <h3 class="service-form-title mb-3"></h3>
+    <div class="row g-3 service-fields"></div>
+  </div>
+</template>
+{% endblock %}
+{% block scripts %}<script src="/static/js/compose.js" defer></script>{% endblock %}

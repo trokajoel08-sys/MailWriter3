@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import csrf with context %}
+{% block title %}Default strumenti{% endblock %}
+{% block subtitle %}<div class="text-secondary mt-1">Elenchi precaricati in Acronis Meter e Proxmox FastCheck, e soglie della giacenza.</div>{% endblock %}
+{% block content %}
+<div class="row g-4">
+  {% if user.has_permission('acronis.manage') %}
+  <div class="col-lg-4">
+    <form method="post" class="card h-100">
+      {{ csrf() }}<input type="hidden" name="section" value="acronis">
+      <div class="card-header"><h2 class="card-title">Clienti Acronis</h2></div>
+      <div class="card-body">
+        <label class="form-label" for="acronis-values">Un cliente per riga, come si chiama in Acronis</label>
+        <textarea class="form-control" id="acronis-values" name="values" rows="12">{{ acronis }}</textarea>
+      </div>
+      <div class="card-footer text-end"><button class="btn btn-primary">Salva</button></div>
+    </form>
+  </div>
+  {% endif %}
+  {% if user.has_permission('proxmox.manage_defaults') %}
+  <div class="col-lg-4">
+    <form method="post" class="card h-100">
+      {{ csrf() }}<input type="hidden" name="section" value="proxmox">
+      <div class="card-header"><h2 class="card-title">VM Proxmox</h2></div>
+      <div class="card-body">
+        <label class="form-label" for="proxmox-values">Un nome (o parte del nome) di VM per riga</label>
+        <textarea class="form-control font-monospace" id="proxmox-values" name="values" rows="12">{{ proxmox }}</textarea>
+      </div>
+      <div class="card-footer text-end"><button class="btn btn-primary">Salva</button></div>
+    </form>
+  </div>
+  {% endif %}
+  {% if user.has_permission('dashboard.view') %}
+  <div class="col-lg-4">
+    <form method="post" class="card">
+      {{ csrf() }}<input type="hidden" name="section" value="soglie">
+      <div class="card-header"><h2 class="card-title">Soglie giacenza</h2></div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label" for="low"><span class="badge bg-red me-1"></span>Rosso fino a (pezzi)</label>
+          <input class="form-control" type="number" min="0" id="low" name="low" value="{{ thresholds.low }}">
+        </div>
+        <div>
+          <label class="form-label" for="medium"><span class="badge bg-orange me-1"></span>Arancio fino a (pezzi)</label>
+          <input class="form-control" type="number" min="1" id="medium" name="medium" value="{{ thresholds.medium }}">
+          <small class="form-hint">Oltre questa soglia la giacenza è verde.</small>
+        </div>
+      </div>
+      <div class="card-footer text-end"><button class="btn btn-primary">Salva</button></div>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

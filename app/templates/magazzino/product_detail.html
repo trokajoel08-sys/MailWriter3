@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import csrf, confirm_post with context %}
+{% block title %}{{ product.serial_number }}{% endblock %}
+{% block pretitle %}<div class="page-pretitle"><a href="/magazzino/prodotti">Prodotti</a> · {{ product.product_type.name }}</div>{% endblock %}
+{% block subtitle %}<div class="mt-1">{{ product.status | status_badge(product.status | capitalize) }}</div>{% endblock %}
+{% block actions %}
+  {% if product.is_available and user.has_permission('magazzino.manage_assignments') %}
+    <a href="/magazzino/assegnazioni/nuova?serials={{ product.serial_number | urlencode }}" class="btn btn-primary"><i class="ti ti-user-plus"></i> Assegna o vendi</a>
+  {% endif %}
+{% endblock %}
+{% block content %}
+{% set back = '/magazzino/prodotti/%s' % product.id %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <form method="post" class="card">
+      {{ csrf() }}
+      <div class="card-header"><h2 class="card-title">Scheda</h2></div>
+      <div class="card-body">
+        {% for attr in product.product_type.attributes %}
+          <div class="mb-3">
+            <label class="form-label" for="attr-{{ attr.id }}">{{ attr.attribute_name }}</label>
+            <input class="form-control" id="attr-{{ attr.id }}" name="attr[{{ attr.id }}]" value="{{ values.get(attr.id, '') }}" list="values-{{ attr.id }}">
+            <datalist id="values-{{ attr.id }}">{% for v in suggestions[attr.id] %}<option value="{{ v }}">{% endfor %}</datalist>
+          </div>
+        {% endfor %}
+        <div class="mb-3">
+          <label class="form-label" for="status">Stato</label>
+          {% if product.status in ('assegnato', 'venduto') %}
+            <input type="hidden" name="status" value="{{ product.status }}">
+            <input class="form-control" id="status" value="{{ product.status | capitalize }}" disabled>
+            <small class="form-hint">Lo stato cambia concludendo o annullando l'assegnazione.</small>
+          {% else %}
+            <select class="form-select" id="status" name="status">
+              {% for s in statuses if s not in ('assegnato', 'venduto') %}
+                <option value="{{ s }}"{{ ' selected' if s == product.status }}>{{ s | capitalize }}</option>
+              {% endfor %}
+            </select>
+          {% endif %}
+        </div>
+        <div>
+          <label class="form-label" for="notes">Note</label>
+          <textarea class="form-control" id="notes" name="notes" rows="3">{{ product.notes or '' }}</textarea>
+        </div>
+      </div>
+      <div class="card-footer d-flex">
+        <span class="small text-secondary">Inserito il {{ product.created_at | date }}</span>
+        <button class="btn btn-primary ms-auto">Salva</button>
+      </div>
+    </form>
+    {% if product.status == 'dismesso' %}
+      <div class="mt-3 text-end">
+        {{ confirm_post('/magazzino/prodotti/%s/elimina' % product.id, 'Elimina definitivamente', 'Eliminare il prodotto e tutto il suo storico? L\'operazione non si annulla.', icon='ti-trash') }}
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header"><h2 class="card-title">Storico assegnazioni</h2></div>
+      {% if product.assignments %}
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead><tr><th>Cliente</th><th>Tipo</th><th>Periodo</th><th class="text-end">Prezzo</th><th>Stato</th><th></th></tr></thead>
+          <tbody>
+          {% for a in product.assignments | sort(attribute='start_date', reverse=true) %}
+            <tr>
+              <td>{{ a.customer.name }}</td>
+              <td>{{ a.assignment_type | capitalize }}</td>
+              <td class="small text-nowrap">{{ a.start_date | date }}{% if a.end_date %} → {{ a.end_date | date }}{% endif %}</td>
+              <td class="text-end text-nowrap">{{ a.price | money }}<span class="d-block small text-secondary">{{ BILLING_CYCLES[a.billing_cycle] }}</span></td>
+              <td>{{ a.status | status_badge }}</td>
+              <td class="text-end text-nowrap">
+                {% if a.status == 'active' %}
+                  {% include "magazzino/_assignment_actions.html" %}
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <div class="card-body text-secondary">Mai assegnato né venduto.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Garanzie</h2></div>
+      {% if product.warranties %}
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead><tr><th>Tipo</th><th>Periodo</th><th>Stato</th><th></th></tr></thead>
+          <tbody>
+          {% for w in product.warranties %}
+            <tr>
+              <td>{{ w.warranty_type.name }}{% if w.notes %}<span class="d-block small text-secondary">{{ w.notes }}</span>{% endif %}</td>
+              <td class="small text-nowrap">{{ w.start_date | date }} → {{ w.end_date | date }}</td>
+              <td>{{ w.status_on(today) | status_badge }}</td>
+              <td class="text-end">
+                {% if user.has_permission('magazzino.manage_warranties') %}
+                  {{ confirm_post('/magazzino/garanzie/%s/elimina' % w.id, 'Elimina', 'Eliminare questa garanzia?', extra={'back': back}) }}
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <div class="card-body text-secondary pb-0">Nessuna garanzia registrata.</div>
+      {% endif %}
+      {% if user.has_permission('magazzino.manage_warranties') and warranty_types %}
+      <form method="post" action="/magazzino/garanzie" class="card-body border-top">
+        {{ csrf() }}
+        <input type="hidden" name="serial" value="{{ product.serial_number }}">
+        <input type="hidden" name="back" value="{{ back }}">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label" for="w-type">Aggiungi garanzia</label>
+            <select class="form-select" id="w-type" name="warranty_type_id" required>
+              {% for wt in warranty_types %}<option value="{{ wt.id }}">{{ wt.name }}{% if wt.duration_months %} ({{ wt.duration_months }} mesi){% endif %}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="w-start">Inizio</label>
+            <input class="form-control" type="date" id="w-start" name="start_date" value="{{ today.isoformat() }}" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="w-end">Fine</label>
+            <input class="form-control" type="date" id="w-end" name="end_date" title="Vuota: calcolata dalla durata del tipo">
+          </div>
+          <div class="col-md-2"><button class="btn w-100">Aggiungi</button></div>
+        </div>
+        <small class="form-hint">Lascia vuota la fine per calcolarla dalla durata del tipo di garanzia.</small>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

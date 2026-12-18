@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty with context %}
+{% block title %}Acronis Meter{% endblock %}
+{% block subtitle %}<div class="text-secondary mt-1">Workload protetti e quote per cliente, letti in tempo reale da Acronis Cyber Cloud.</div>{% endblock %}
+{% block content %}
+{% if not configured %}
+  <div class="alert alert-warning">Acronis non è configurato: imposta <code>ACRONIS_CLIENT_ID</code>, <code>ACRONIS_CLIENT_SECRET</code>, <code>ACRONIS_DATACENTER_URL</code> e <code>ACRONIS_ROOT_TENANT_ID</code> nello stack.</div>
+{% endif %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <form method="get" class="card">
+      <div class="card-body">
+        <label class="form-label" for="clienti">Clienti</label>
+        <textarea class="form-control" id="clienti" name="clienti" rows="10" placeholder="Un cliente per riga">{{ clienti }}</textarea>
+        <small class="form-hint">{{ 'Precompilato con i clienti di default. ' if has_defaults and not searched }}Massimo 30 per ricerca.</small>
+      </div>
+      <div class="card-footer text-end">
+        <button class="btn btn-primary" {{ 'disabled' if not configured }}><i class="ti ti-search"></i> Interroga Acronis</button>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-8">
+    {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+    {% if missing %}<div class="alert alert-warning">Non trovati in Acronis: {{ missing | join(', ') }}.</div>{% endif %}
+    {% for r in reports %}
+      <div class="card mb-3">
+        <div class="card-header">
+          <h2 class="card-title">{{ r.tenant }}</h2>
+          <div class="card-actions"><span class="text-secondary">Totale protetti</span> <strong class="ms-1">{{ r.total }}</strong></div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-vcenter card-table">
+            <thead><tr><th>Workload</th><th class="text-end">In uso</th><th class="text-end">Quota</th><th class="w-25"></th></tr></thead>
+            <tbody>
+            {% for w in r.workloads %}
+              <tr class="{{ 'text-secondary' if not w.used and not w.quota }}">
+                <td>{{ w.label }}</td>
+                <td class="text-end">{{ w.used }}</td>
+                <td class="text-end">{{ w.quota if w.quota else '—' }}</td>
+                <td>
+                  {% if w.quota %}
+                    {% set pct = [w.used / w.quota * 100, 100] | min %}
+                    <div class="progress progress-sm" title="{{ pct | round | int }}%">
+                      <div class="progress-bar {{ 'bg-red' if pct >= 100 else 'bg-orange' if pct >= 85 else 'bg-primary' }}" style="width: {{ pct }}%"></div>
+                    </div>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% else %}
+      {% if not searched %}
+        <div class="card">{{ empty('ti-cloud-lock', 'Scegli i clienti da controllare', 'Scrivi i nomi a sinistra così come sono registrati in Acronis e premi «Interroga Acronis».') }}</div>
+      {% elif not error and not missing %}
+        <div class="card">{{ empty('ti-mood-empty', 'Nessun risultato') }}</div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

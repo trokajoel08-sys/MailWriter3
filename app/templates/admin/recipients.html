@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import confirm_post, empty with context %}
+{% block title %}Destinatari{% endblock %}
+{% block subtitle %}<div class="text-secondary mt-1">Indirizzi suggeriti mentre scrivi un'email, ordinati per numero di invii.</div>{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <form method="get" class="w-100" style="max-width: 24rem">
+      <div class="input-icon">
+        <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+        <input class="form-control" name="q" value="{{ q }}" placeholder="Cerca indirizzo" aria-label="Cerca indirizzo">
+      </div>
+    </form>
+  </div>
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead><tr><th>Email</th><th class="text-end">Invii</th><th>Ultimo uso</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.email }}</td>
+          <td class="text-end">{{ r.send_count }}</td>
+          <td class="text-secondary small">{{ r.updated_at | date }}</td>
+          <td class="text-end">{{ confirm_post('/admin/destinatari/elimina', 'Rimuovi', 'Non suggerire più %s?' % r.email, extra={'email': r.email}) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="card-footer d-flex align-items-center">
+    <p class="m-0 text-secondary">{{ total }} indirizzi</p>
+    <ul class="pagination m-0 ms-auto">
+      <li class="page-item{{ ' disabled' if page <= 1 }}"><a class="page-link" href="{{ query(request, page=page - 1) }}">‹</a></li>
+      <li class="page-item active"><span class="page-link">{{ page }} / {{ pages }}</span></li>
+      <li class="page-item{{ ' disabled' if page >= pages }}"><a class="page-link" href="{{ query(request, page=page + 1) }}">›</a></li>
+    </ul>
+  </div>
+  {% endif %}
+  {% else %}
+    {{ empty('ti-address-book', 'Nessun indirizzo trovato' if q else 'Nessun destinatario salvato', '' if q else 'Ogni email inviata aggiunge qui destinatario e copie, così la volta dopo vengono suggeriti.') }}
+  {% endif %}
+</div>
+{% endblock %}

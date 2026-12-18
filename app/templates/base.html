@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}{% endblock %} · {{ settings.app_name }}</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/vendor/tabler/css/tabler.min.css">
+  <link rel="stylesheet" href="/static/vendor/tabler-icons/tabler-icons.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<div class="page">
+  {% if user %}
+  <aside class="navbar navbar-vertical navbar-expand-lg app-sidebar">
+    <div class="container-fluid">
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu"
+              aria-controls="sidebar-menu" aria-expanded="false" aria-label="Apri il menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <a href="/home" class="navbar-brand app-brand">
+        <span class="app-brand-mark" aria-hidden="true"><i class="ti ti-mail-bolt"></i></span>
+        <span>MailWriter</span>
+      </a>
+      <div class="collapse navbar-collapse" id="sidebar-menu">
+        <ul class="navbar-nav pt-lg-3">
+          {% for item in MENU if item.is_visible(user) %}
+            {% if item.children %}
+              {% set open = item.is_active(path) %}
+              <li class="nav-item dropdown{{ ' active' if open }}">
+                <a class="nav-link dropdown-toggle{{ ' show' if open }}" href="#menu-{{ loop.index }}"
+                   data-bs-toggle="dropdown" data-bs-auto-close="false" role="button"
+                   aria-expanded="{{ 'true' if open else 'false' }}">
+                  <span class="nav-link-icon"><i class="ti {{ item.icon }}"></i></span>
+                  <span class="nav-link-title">{{ item.label }}</span>
+                </a>
+                <div class="dropdown-menu{{ ' show' if open }}">
+                  {% for child in item.visible_children(user) %}
+                    <a class="dropdown-item{{ ' active' if child.is_active(path) }}" href="{{ child.href }}">{{ child.label }}</a>
+                  {% endfor %}
+                </div>
+              </li>
+            {% else %}
+              <li class="nav-item{{ ' active' if item.is_active(path) }}">
+                <a class="nav-link" href="{{ item.href }}">
+                  <span class="nav-link-icon"><i class="ti {{ item.icon }}"></i></span>
+                  <span class="nav-link-title">{{ item.label }}</span>
+                </a>
+              </li>
+            {% endif %}
+          {% endfor %}
+        </ul>
+        <div class="app-sidebar-user mt-auto">
+          <a href="/profilo" class="d-flex align-items-center gap-2 text-reset text-decoration-none">
+            <span class="avatar avatar-sm">{{ user.username[:2] | upper }}</span>
+            <span class="text-truncate">
+              <span class="d-block fw-medium text-truncate">{{ user.username }}</span>
+              <span class="d-block text-secondary small">{{ 'Amministratore' if user.is_admin else 'Utente' }}</span>
+            </span>
+          </a>
+          <form method="post" action="/logout" class="ms-auto">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-ghost-secondary btn-icon btn-sm" title="Esci" aria-label="Esci"><i class="ti ti-logout"></i></button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </aside>
+  {% endif %}
+  <div class="page-wrapper">
+    {% block header %}
+    <div class="page-header d-print-none">
+      <div class="container-xl">
+        <div class="row g-2 align-items-center">
+          <div class="col">
+            {% block pretitle %}{% endblock %}
+            <h1 class="page-title">{{ self.title() }}</h1>
+            {% block subtitle %}{% endblock %}
+          </div>
+          <div class="col-auto ms-auto d-print-none">
+            <div class="btn-list">{% block actions %}{% endblock %}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endblock %}
+    <div class="page-body">
+      <div class="container-xl">
+        {% for f in flashes %}
+          <div class="alert alert-{{ f.category }} alert-dismissible" role="alert">
+            <div class="d-flex gap-2">
+              <i class="ti {{ 'ti-alert-triangle' if f.category in ('danger', 'warning') else 'ti-check' }} alert-icon"></i>
+              <div>{{ f.message }}</div>
+            </div>
+            <a class="btn-close" data-bs-dismiss="alert" aria-label="Chiudi"></a>
+          </div>
+        {% endfor %}
+        {% block content %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/static/vendor/tabler/js/tabler.min.js" defer></script>
+<script src="/static/js/app.js" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

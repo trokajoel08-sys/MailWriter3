@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Errore {{ status }}{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<div class="empty mt-5">
+  <div class="empty-header">{{ status }}</div>
+  <p class="empty-title">{{ {403: 'Accesso negato', 404: 'Pagina non trovata', 422: 'Dati non validi'}.get(status, 'Qualcosa non ha funzionato') }}</p>
+  <p class="empty-subtitle text-secondary">{{ message }}</p>
+  <div class="empty-action">
+    <a href="{{ '/home' if user else '/login' }}" class="btn btn-primary"><i class="ti ti-arrow-left"></i> Torna all'inizio</a>
+  </div>
+</div>
+{% endblock %}

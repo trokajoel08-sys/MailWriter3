@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import csrf, confirm_post with context %}
+{% set is_new = not service or not service.id %}
+{% block title %}{{ 'Nuovo servizio' if is_new else service.name }}{% endblock %}
+{% block pretitle %}<div class="page-pretitle"><a href="/admin/servizi">Servizi email</a>{% if not is_new %} · <span class="font-monospace">{{ service.id }}</span>{% endif %}</div>{% endblock %}
+{% block actions %}
+  {% if not is_new and not service.builtin %}
+    {{ confirm_post('/admin/servizi/%s/elimina' % service.id, 'Elimina servizio', 'Eliminare definitivamente «%s»?' % service.name, cls='btn btn-ghost-danger', icon='ti-trash') }}
+  {% endif %}
+{% endblock %}
+{% block content %}
+{% if errors %}
+  <div class="alert alert-danger" role="alert">
+    <h4 class="alert-title">Il servizio non è stato salvato</h4>
+    <ul class="mb-0">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+<form method="post" action="/admin/servizi/salva" id="service-form" data-fields="{{ fields_json }}" data-field-types="{{ field_types | tojson | forceescape }}">
+  {{ csrf() }}
+  <input type="hidden" name="id" value="{{ service.id if service else '' }}">
+  <input type="hidden" name="fields_json" id="fields_json">
+  <div class="row g-4">
+    <div class="col-xl-7">
+      <div class="card mb-4">
+        <div class="card-header"><h2 class="card-title">Generale</h2></div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label required" for="name">Nome</label>
+              <input class="form-control" id="name" name="name" value="{{ service.name if service else '' }}" required maxlength="255">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="kind">Tipo</label>
+              {% if is_new %}
+                <select class="form-select" id="kind" name="kind">
+                  <option value="standard"{{ ' selected' if service and service.kind == 'standard' }}>Servizio</option>
+                  <option value="exclusive"{{ ' selected' if service and service.kind == 'exclusive' }}>Comunicazione dedicata</option>
+                </select>
+              {% else %}
+                <input type="hidden" name="kind" value="{{ service.kind }}">
+                <input class="form-control" id="kind" value="{{ 'Comunicazione dedicata' if service.kind == 'exclusive' else 'Servizio' }}" disabled>
+              {% endif %}
+            </div>
+            <div class="col-md-6" data-kind="standard">
+              <label class="form-label" for="heading">Titolo nella sezione dell'email</label>
+              <input class="form-control" id="heading" name="heading" value="{{ service.heading or '' if service }}" placeholder="Predefinito: il nome del servizio">
+            </div>
+            <div class="col-md-6 d-flex align-items-end">
+              <label class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" name="remove_commerciale_cc" {{ 'checked' if service and service.remove_commerciale_cc }}>
+                <span class="form-check-label">Togli {{ settings.mail_default_cc }} dalla copia</span>
+              </label>
+            </div>
+            <div class="col-12" data-kind="exclusive">
+              <label class="form-label" for="subject_template">Oggetto</label>
+              <input class="form-control font-monospace" id="subject_template" name="subject_template" value="{{ service.subject_template or '' if service }}"
+                     placeholder="Es. Report MSP {{ '{{ mese_precedente }}' }} {{ '{{ anno_mese_precedente }}' }}">
+            </div>
+            <div class="col-12" data-kind="exclusive">
+              <label class="form-label" for="intro">Introduzione</label>
+              <textarea class="form-control font-monospace" id="intro" name="intro" rows="2">{{ service.intro or '' if service }}</textarea>
+            </div>
+            <div class="col-12" data-kind="exclusive">
+              <label class="form-label" for="intro_footer">Chiusura</label>
+              <textarea class="form-control font-monospace" id="intro_footer" name="intro_footer" rows="2">{{ service.intro_footer or '' if service }}</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <h2 class="card-title">Campi del modulo</h2>
+          <div class="card-actions"><button type="button" class="btn btn-sm" id="add-field"><i class="ti ti-plus"></i> Aggiungi campo</button></div>
+        </div>
+        <div class="card-body" id="fields-box">
+          <p class="text-secondary mb-0" id="fields-empty">Nessun campo: il servizio verrà inserito con il solo testo.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Testo dell'email</h2></div>
+        <div class="card-body">
+          <textarea class="form-control template-editor" id="body_template" name="body_template" rows="16" spellcheck="false" required>{{ service.body_template or '' if service }}</textarea>
+          <div class="small text-secondary mt-2">
+            HTML con variabili Jinja. Ogni campo è disponibile con il suo nome (i trattini diventano trattini bassi):
+            <span id="var-list"></span>.
+            Altre variabili: <code class="inline-var">{{ '{{ mese_precedente }}' }}</code>, <code class="inline-var">{{ '{{ anno_mese_precedente }}' }}</code>,
+            <code class="inline-var">{{ '{{ oggi }}' }}</code>. Filtri: <code class="inline-var">| nl2br</code> per i testi su più righe,
+            <code class="inline-var">| data_it</code> per le date. Condizioni: <code class="inline-var">{{ '{% if campo %}…{% endif %}' }}</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="card compose-preview">
+        <div class="card-header">
+          <h2 class="card-title">Anteprima</h2>
+          <div class="card-actions"><button type="button" class="btn btn-sm" id="btn-preview"><i class="ti ti-refresh"></i> Aggiorna</button></div>
+        </div>
+        <div class="card-body small text-secondary border-bottom" id="preview-subject">Premi «Aggiorna»: i campi vengono riempiti con il loro nome tra parentesi quadre.</div>
+        <div class="preview-frame-wrap"><iframe id="preview-frame" title="Anteprima del servizio" sandbox="allow-same-origin"></iframe></div>
+        <div class="card-footer d-flex gap-2">
+          <a href="/admin/servizi" class="btn btn-ghost-secondary">Annulla</a>
+          <button class="btn btn-primary ms-auto"><i class="ti ti-device-floppy"></i> Salva servizio</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/js/service_editor.js" defer></script>{% endblock %}
