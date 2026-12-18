@@ -10,6 +10,44 @@
   --mw-ease: cubic-bezier(.2, .8, .2, 1);
 }
 @media (min-width: 992px) { :root { --mw-gutter: 24px; } }
+
+/* Colori dei grafici, uguali nei due temi */
+:root {
+  --mw-chart-blue: #397bdd;
+  --mw-chart-red: #d63939;
+  --mw-chart-orange: #f59f00;
+  --mw-track: color-mix(in srgb, var(--tblr-body-color) 8%, transparent);
+  --mw-grid: color-mix(in srgb, var(--tblr-body-color) 6%, transparent);
+}
+
+/* Tema scuro: grafite neutra, sfondo #1b1b1d, superfici #232325, linee #313135 */
+:root[data-bs-theme="dark"] {
+  --tblr-body-bg: #1b1b1d;
+  --tblr-body-bg-rgb: 27, 27, 29;
+  --tblr-body-color: #e6e7e9;
+  --tblr-body-color-rgb: 230, 231, 233;
+  --tblr-secondary: #a1a2a7;
+  --tblr-muted: #a1a2a7;
+  --tblr-bg-surface: #232325;
+  --tblr-bg-surface-secondary: #2b2b2d;
+  --tblr-bg-surface-tertiary: #29292c;
+  --tblr-bg-forms: #1f1f21;
+  --tblr-border-color: #313135;
+  --tblr-border-color-translucent: #313135;
+  --tblr-primary: #3d8bfd;
+  --tblr-primary-rgb: 61, 139, 253;
+  --tblr-primary-fg: #fff;
+  --tblr-primary-darken: #2f7ce8;
+  --tblr-primary-lt: rgba(61, 139, 253, .14);
+  --tblr-primary-lt-rgb: 61, 139, 253;
+  --tblr-danger: #d63939;
+  --tblr-danger-rgb: 214, 57, 57;
+  --tblr-warning: #f59f00;
+  --tblr-warning-rgb: 245, 159, 0;
+  --mw-line: #313135;
+  --mw-track: #323235;
+  --mw-grid: #29292c;
+}
 body { font-feature-settings: "cv11", "ss01"; font-variant-numeric: tabular-nums; }
 [x-cloak] { display: none !important; }
 ::selection { background: color-mix(in srgb, var(--tblr-primary) 22%, transparent); }
@@ -337,10 +375,13 @@ body.has-dialog { overflow: hidden; }
 }
 
 /* Elenco servizi */
-.services-page { display: grid; gap: 16px; }
-.services-group-head { display: flex; align-items: baseline; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--mw-line); }
+.services-page { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 1200px) { .services-page { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.services-group-head { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-bottom: 1px solid var(--mw-line); }
 .services-list { list-style: none; margin: 0; padding: 0; }
-.service-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 96px auto auto; gap: 12px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--mw-line); }
+.service-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) 52px 92px auto auto; gap: 8px; align-items: center; min-height: 52px; padding: 6px 12px 6px 16px; border-bottom: 1px solid var(--mw-line); }
+.service-line > .badge { justify-self: center; }
+.service-line .form-switch { font-size: .8125rem; }
 .service-line:last-child { border-bottom: 0; }
 .service-line.is-drop { box-shadow: inset 0 2px 0 var(--tblr-primary); }
 .service-line.is-off .service-name > span:first-child { color: var(--tblr-secondary); }
@@ -395,9 +436,9 @@ textarea.token-input { field-sizing: content; min-height: 3.25rem; max-height: 2
 .usage-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .usage-row { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) 88px; gap: 12px; align-items: center; font-size: .875rem; }
 .usage-row.is-idle { color: var(--tblr-secondary); }
-.usage-bar, .rank-bar { display: block; height: 6px; background: var(--mw-sunken); border-radius: 3px; overflow: hidden; }
-.usage-bar > span, .rank-bar > span { display: block; height: 100%; background: var(--tblr-primary); border-radius: 3px; }
-.usage-bar > span.is-over { background: var(--tblr-danger); }
+.usage-bar, .rank-bar { display: block; height: 6px; background: var(--mw-track); border-radius: 3px; overflow: hidden; }
+.usage-bar > span, .rank-bar > span { display: block; height: 100%; background: var(--mw-chart-blue); border-radius: 3px; }
+.usage-bar > span.is-over { background: var(--mw-chart-red); }
 .usage-num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
@@ -409,10 +450,10 @@ textarea.token-input { field-sizing: content; min-height: 3.25rem; max-height: 2
 .stat-delta.is-down { color: var(--tblr-danger); }
 .chart-panel { padding: 16px 20px 12px; margin-bottom: 16px; }
 .chart-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
-.bars { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 4px; height: 240px; padding-bottom: 22px; background-image: linear-gradient(var(--mw-line) 1px, transparent 1px); background-size: 100% 25%; background-position: 0 -1px; }
+.bars { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 4px; height: 240px; padding-bottom: 22px; background-image: linear-gradient(var(--mw-grid) 1px, transparent 1px); background-size: 100% 25%; background-position: 0 -1px; }
 .bar { position: relative; display: flex; align-items: flex-end; height: 100%; }
-.bar-fill { display: block; width: 100%; min-height: 2px; background: color-mix(in srgb, var(--tblr-primary) 35%, var(--mw-sunken)); border-radius: 3px 3px 0 0; transition: background-color .15s var(--mw-ease); }
-.bar:hover .bar-fill, .bar.is-today .bar-fill { background: var(--tblr-primary); }
+.bar-fill { display: block; width: 100%; min-height: 2px; background: var(--mw-chart-blue); border-radius: 3px 3px 0 0; transition: opacity .15s var(--mw-ease); }
+.bar:hover .bar-fill { opacity: .8; }
 .bar-label { position: absolute; top: 100%; left: 0; margin-top: 6px; white-space: nowrap; color: var(--tblr-secondary); font-size: .6875rem; font-family: var(--tblr-font-monospace); }
 .rank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .rank-panel { padding: 16px 20px; }
@@ -421,4 +462,4 @@ textarea.token-input { field-sizing: content; min-height: 3.25rem; max-height: 2
 .rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-num { font-variant-numeric: tabular-nums; color: var(--tblr-secondary); }
 .rank-bar { grid-column: 1 / -1; height: 4px; }
-.rank-bar > span { background: color-mix(in srgb, var(--tblr-primary) 55%, var(--mw-sunken)); }
+.rank-bar > span { background: var(--mw-chart-blue); }
