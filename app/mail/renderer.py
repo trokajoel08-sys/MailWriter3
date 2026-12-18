@@ -191,12 +191,37 @@ def split_addresses(raw: str) -> list[str]:
     return [a.strip() for a in raw.replace(";", ",").split(",") if a.strip()]
 
 
+def commerciale_in_cc_by_default(items: list[ServiceInput]) -> bool:
+    """Regola di MailWriter2: alcuni servizi non mettono in copia il commerciale."""
+    return not any(item.service.remove_commerciale_cc for item in items)
+
+
+def final_cc(
+    cc: str, items: list[ServiceInput], *, commerciale_address: str, include_commerciale: bool | None
+) -> list[str]:
+    """CC definitivo: indirizzi scelti a mano più, se previsto, il commerciale.
+
+    include_commerciale=None applica la regola dei servizi; True/False è la scelta dell'utente.
+    """
+    if include_commerciale is None:
+        include_commerciale = commerciale_in_cc_by_default(items)
+    commerciale = commerciale_address.strip()
+    addresses = [a for a in split_addresses(cc) if a.lower() != commerciale.lower()]
+    if include_commerciale and commerciale:
+        addresses.insert(0, commerciale)
+    unique: dict[str, str] = {}
+    for address in addresses:
+        unique.setdefault(address.lower(), address)
+    return list(unique.values())
+
+
 def compose(
     items: list[ServiceInput],
     *,
     action: str,
     cc: str,
     commerciale_address: str,
+    include_commerciale: bool | None = None,
     with_attachments: bool = False,
     today: date | None = None,
 ) -> ComposedMail:
@@ -204,7 +229,6 @@ def compose(
     subject = SUBJECTS.get(action, "Richiesta servizi")
     intro = INTROS.get(action, "Gentile Cliente,<br>Ti ringraziamo per averci scelto.<br>")
     footer_intro = FOOTER_INTROS.get(action, DEFAULT_FOOTER_INTRO)
-    remove_commerciale = False
     blocks: list[str] = []
 
     for item in items:
@@ -215,11 +239,8 @@ def compose(
             subject = " ".join(rendered.split()) or subject
         intro = svc.intro or intro
         footer_intro = svc.intro_footer or footer_intro
-        remove_commerciale = remove_commerciale or svc.remove_commerciale_cc
 
-    cc_list = split_addresses(cc)
-    if remove_commerciale:
-        cc_list = [a for a in cc_list if a.lower() != commerciale_address.lower()]
+    cc_list = final_cc(cc, items, commerciale_address=commerciale_address, include_commerciale=include_commerciale)
 
     layout = {name: (LAYOUT_DIR / f"{name}.html").read_text(encoding="utf-8") for name in ("header", "mid", "footer")}
     html = layout["header"] + intro + layout["mid"] + "".join(blocks)

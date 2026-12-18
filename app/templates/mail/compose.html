@@ -46,10 +46,16 @@
               <div class="invalid-feedback" data-error-for="_mail.sender"></div>
             </div>
             <div class="col-12">
-              <label class="form-label" for="cc">Copia conoscenza</label>
-              <input class="form-control" id="cc" name="cc" value="{{ default_cc }}" placeholder="separa più indirizzi con una virgola">
+              <label class="form-label" for="cc">Copia conoscenza (CC)</label>
+              <input class="form-control" id="cc" name="cc" placeholder="Altri indirizzi, separati da una virgola">
               <div class="invalid-feedback" data-error-for="_mail.cc"></div>
-              <small class="form-hint">Alcuni servizi tolgono in automatico {{ default_cc }} dalla copia.</small>
+              {% if default_cc %}
+              <label class="form-check form-switch mt-2 mb-0">
+                <input class="form-check-input" type="checkbox" id="include-commerciale" checked>
+                <span class="form-check-label">Metti in copia il commerciale <span class="text-secondary">({{ default_cc }})</span></span>
+              </label>
+              <small class="form-hint" id="commerciale-hint"></small>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -93,12 +99,16 @@
           {% endif %}
         </div>
         <div class="card-body d-none" id="pane-exclusive">
-          <label class="form-label" for="exclusive-service">Comunicazione</label>
-          <select class="form-select" id="exclusive-service">
-            <option value="">Scegli il tipo di comunicazione…</option>
-            {% for svc in exclusive %}<option value="{{ svc.id }}">{{ svc.name }}</option>{% endfor %}
-          </select>
-          <small class="form-hint">Una comunicazione dedicata viene inviata da sola, senza altri servizi.</small>
+          <div class="form-label">Comunicazione</div>
+          <div class="service-picker" role="radiogroup" aria-label="Comunicazione dedicata">
+            {% for svc in exclusive %}
+              <label class="form-selectgroup-item">
+                <input type="radio" class="form-selectgroup-input" name="exclusive" value="{{ svc.id }}">
+                <span class="form-selectgroup-label">{{ svc.name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <small class="form-hint mt-2">Una comunicazione dedicata viene inviata da sola, senza altri servizi.</small>
         </div>
       </div>
 

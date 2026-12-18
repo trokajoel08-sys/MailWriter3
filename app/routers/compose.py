@@ -26,6 +26,7 @@ from app.mail.renderer import (
     ServiceInput,
     attachment_notice,
     compose,
+    final_cc,
     render_default,
     split_addresses,
 )
@@ -58,7 +59,13 @@ def _service_schema(svc: MailService) -> dict:
         item = spec.model_dump()
         item["default"] = render_default(spec.default)
         fields.append(item)
-    return {"id": svc.id, "name": svc.name, "kind": svc.kind, "fields": fields}
+    return {
+        "id": svc.id,
+        "name": svc.name,
+        "kind": svc.kind,
+        "fields": fields,
+        "remove_commerciale_cc": svc.remove_commerciale_cc,
+    }
 
 
 @router.get("/")
@@ -147,6 +154,14 @@ def _addresses(form) -> tuple[str, str, str]:
     return sender, recipient, cc
 
 
+def _include_commerciale(form) -> bool | None:
+    """Scelta dell'interruttore "commerciale in copia"; None se assente (vale la regola dei servizi)."""
+    raw = form.get("include_commerciale")
+    if raw is None:
+        return None
+    return str(raw).lower() in {"1", "true", "on"}
+
+
 def _error(exc: ComposeError, status: int = 422) -> JSONResponse:
     return JSONResponse({"ok": False, "message": exc.message, "errors": exc.field_errors}, status_code=status)
 
@@ -162,6 +177,7 @@ async def preview(request: Request, user: User = Depends(use_mailwriter), db: Se
             action=action,
             cc=cc,
             commerciale_address=get_settings().mail_default_cc,
+            include_commerciale=_include_commerciale(form),
             with_attachments=bool(files),
         )
     except ComposeError as exc:
@@ -212,7 +228,12 @@ async def send(request: Request, user: User = Depends(use_mailwriter), db: Sessi
         to=recipient,
         subject=subject,
         html_body=html,
-        cc=split_addresses(cc),
+        cc=final_cc(
+            cc,
+            items,
+            commerciale_address=settings.mail_default_cc,
+            include_commerciale=_include_commerciale(form),
+        ),
         bcc=split_addresses(settings.mail_bcc),
     )
     log_ctx = {

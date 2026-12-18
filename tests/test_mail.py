@@ -147,3 +147,23 @@ def test_service_editor_reports_template_errors(logged):
 
 def test_login_page_has_csrf(client):
     assert csrf_from(client.get("/login").text)
+
+
+def test_final_cc_follows_rule_and_user_choice():
+    from app.mail.renderer import final_cc
+
+    class Svc:
+        def __init__(self, remove):
+            self.remove_commerciale_cc = remove
+
+    normal = [ServiceInput(Svc(False), {})]
+    dedicated = [ServiceInput(Svc(True), {})]
+    com = "commerciale@opiquad.it"
+
+    assert final_cc("", normal, commerciale_address=com, include_commerciale=None) == [com]
+    assert final_cc("a@x.it", dedicated, commerciale_address=com, include_commerciale=None) == ["a@x.it"]
+    assert final_cc("a@x.it", dedicated, commerciale_address=com, include_commerciale=True) == [com, "a@x.it"]
+    assert final_cc("Commerciale@opiquad.it, a@x.it", normal, commerciale_address=com, include_commerciale=False) == [
+        "a@x.it"
+    ]
+    assert final_cc("a@x.it; A@x.it", normal, commerciale_address="", include_commerciale=True) == ["a@x.it"]

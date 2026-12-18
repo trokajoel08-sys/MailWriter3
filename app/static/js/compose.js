@@ -24,6 +24,19 @@
   const btnPreview = document.getElementById("btn-preview");
   const btnSend = document.getElementById("btn-send");
 
+  // Commerciale in CC: a ogni cambio di servizi l'interruttore torna alla regola; poi l'utente può cambiarlo
+  const commerciale = document.getElementById("include-commerciale");
+  const commercialeHint = document.getElementById("commerciale-hint");
+
+  function syncCommerciale() {
+    if (!commerciale) return;
+    const excluding = selectedServices().filter((s) => s.remove_commerciale_cc).map((s) => s.name);
+    commerciale.checked = excluding.length === 0;
+    commercialeHint.textContent = excluding.length
+      ? `${excluding.join(", ")}: di norma senza il commerciale in copia.`
+      : "";
+  }
+
   // Valori inseriti, conservati quando si cambia operazione o si deseleziona un servizio per sbaglio
   const memory = {};
   let previewFresh = false;
@@ -33,8 +46,8 @@
 
   function selectedServices() {
     if (mode() === "exclusive") {
-      const id = document.getElementById("exclusive-service").value;
-      return id ? [byId[id]] : [];
+      const picked = form.querySelector('input[name="exclusive"]:checked');
+      return picked ? [byId[picked.value]].filter(Boolean) : [];
     }
     return [...form.querySelectorAll('input[name="service"]:checked')].map((box) => byId[box.value]).filter(Boolean);
   }
@@ -97,6 +110,7 @@
       if (files && newFiles && files.files.length) newFiles.replaceWith(files);
       applyShowIf(card);
     });
+    syncCommerciale();
     markStale();
   }
 
@@ -119,6 +133,7 @@
     });
     const data = new FormData();
     ["sender", "recipient", "cc"].forEach((name) => data.append(name, form.elements[name].value.trim()));
+    if (commerciale) data.append("include_commerciale", commerciale.checked ? "1" : "0");
     data.append("action", action());
     data.append("services", JSON.stringify(payload));
     formsBox.querySelectorAll("[data-file-field]").forEach((input) => {
@@ -279,7 +294,7 @@
       document.getElementById("pane-standard").classList.toggle("d-none", mode() !== "standard");
       document.getElementById("pane-exclusive").classList.toggle("d-none", mode() !== "exclusive");
       renderForms();
-    } else if (t.name === "service" || t.name === "action" || t.id === "exclusive-service") {
+    } else if (t.name === "service" || t.name === "action" || t.name === "exclusive") {
       renderForms();
     } else {
       if (t.dataset.field) applyShowIf(t.closest(".service-form"));
