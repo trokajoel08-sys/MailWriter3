@@ -56,9 +56,7 @@
               </li>
             {% endif %}
           {% endfor %}
-        </ul>
-        <ul class="navbar-nav ms-lg-auto">
-          {% if ADMIN_MENU.allowed(user) %}{{ nav_dropdown(ADMIN_MENU, align_end=true) }}{% endif %}
+          {% if ADMIN_MENU.allowed(user) %}{{ nav_dropdown(ADMIN_MENU) }}{% endif %}
         </ul>
       </div>
       <div class="app-header-tools">
