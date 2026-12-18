@@ -13,14 +13,14 @@
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body class="{% block body_class %}{% endblock %}">
-{% macro nav_dropdown(item, align_end=false) %}
+{% macro nav_dropdown(item) %}
   {% set children = item.visible_children(user) %}
   <li class="nav-item dropdown{{ ' active' if item.is_active(path) }}">
     <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">
       <i class="ti {{ item.icon }} nav-link-icon" aria-hidden="true"></i>
       <span class="nav-link-title">{{ item.label }}</span>
     </a>
-    <div class="dropdown-menu{{ ' dropdown-menu-end' if align_end }}">
+    <div class="dropdown-menu">
       {% for child in children %}
         <a class="dropdown-item{{ ' active' if child.is_active(path) }}" href="{{ child.href }}"
            {% if child.is_active(path) %}aria-current="page"{% endif %}>
@@ -56,7 +56,17 @@
               </li>
             {% endif %}
           {% endfor %}
-          {% if ADMIN_MENU.allowed(user) %}{{ nav_dropdown(ADMIN_MENU) }}{% endif %}
+          {% if ADMIN_MENU.allowed(user) %}
+            {% set admin_first = ADMIN_MENU.visible_children(user) | first %}
+            {% if admin_first %}
+            <li class="nav-item{{ ' active' if ADMIN_MENU.is_active(path) }}">
+              <a class="nav-link" href="{{ admin_first.href }}" {% if ADMIN_MENU.is_active(path) %}aria-current="page"{% endif %}>
+                <i class="ti {{ ADMIN_MENU.icon }} nav-link-icon" aria-hidden="true"></i>
+                <span class="nav-link-title">{{ ADMIN_MENU.label }}</span>
+              </a>
+            </li>
+            {% endif %}
+          {% endif %}
         </ul>
       </div>
       <div class="app-header-tools">
