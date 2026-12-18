@@ -110,8 +110,10 @@ document.addEventListener("alpine:init", () => {
       this.fileCount = this.countFiles();
     },
     fieldsOf(sid) {
-      if (this.service(sid).kind === "standard" && this.action !== "attivazione") return [config.note_field];
-      return this.service(sid).fields;
+      const svc = this.service(sid);
+      if (svc.kind !== "standard") return svc.fields;
+      const chosen = svc.fields.filter((f) => (f.actions || ["attivazione"]).indexOf(this.action) !== -1);
+      return this.action === "attivazione" ? chosen : chosen.concat([config.note_field]);
     },
     initValues(sid, reset) {
       if (this.values[sid] && !reset) return;

@@ -47,10 +47,12 @@ def layout() -> dict[str, str]:
 
 
 def form_fields(service: Service, action: str) -> list[FieldSpec]:
-    """I servizi in modifica o disdetta chiedono solo una nota libera."""
-    if service.kind == "standard" and action != "attivazione":
-        return [NOTE_FIELD]
-    return compiled(service).definition.fields
+    """Campi da compilare per l'operazione. In modifica e disdetta c'è sempre anche la nota libera."""
+    fields = compiled(service).definition.fields
+    if service.kind != "standard":
+        return fields
+    chosen = [f for f in fields if action in f.actions]
+    return chosen if action == "attivazione" else [*chosen, NOTE_FIELD]
 
 
 def split_addresses(raw: str) -> list[str]:
@@ -107,11 +109,15 @@ def validate_items(
     return items, errors
 
 
-def _note_block(svc: CompiledService, note: str) -> str:
+def _note_block(svc: CompiledService, values: dict[str, str], system: dict[str, str], action: str) -> str:
+    """Modifica o disdetta: titolo, righe dei campi previsti per l'operazione e nota libera."""
     heading = svc.heading()
     title = f'<h2 style="{HEADING_STYLE}">{escape(heading)}</h2>\n' if heading else ""
-    body = "<br>".join(escape(note).splitlines())
-    return f"<div>\n{title}<p>{body}</p>\n</div>\n"
+    ids = {f.id for f in svc.definition.fields if action in f.actions}
+    rows = "".join(f"{row}\n" for row in svc.render_rows(values, system, ids)) if ids else ""
+    note = values.get("note", "")
+    body = f"<p>{'<br>'.join(escape(note).splitlines())}</p>" if note.strip() else ""
+    return f"<div>\n{title}{rows}{body}\n</div>\n"
 
 
 def compose(
@@ -131,7 +137,7 @@ def compose(
     for item in items:
         svc = compiled(item.service)
         if item.service.kind == "standard" and action != "attivazione":
-            blocks.append(_note_block(svc, item.values.get("note", "")))
+            blocks.append(_note_block(svc, item.values, system, action))
             continue
         rendered = svc.render(item.values, system)
         blocks.append(rendered.html)

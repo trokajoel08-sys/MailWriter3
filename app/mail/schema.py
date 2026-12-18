@@ -90,6 +90,14 @@ class FieldSpec(BaseModel):
     min: int | None = None
     options: list[Option] = Field(default_factory=list)
     show_if: Condition | None = None
+    # Operazioni in cui il campo compare (solo per i servizi): di base solo l'attivazione
+    actions: list[Literal["attivazione", "modifica", "disdetta"]] = Field(default_factory=lambda: ["attivazione"])
+
+    @field_validator("actions")
+    @classmethod
+    def _some_action(cls, value: list[str]) -> list[str]:
+        unique = [a for a in ("attivazione", "modifica", "disdetta") if a in value]
+        return unique or ["attivazione"]
 
     @field_validator("id")
     @classmethod

@@ -199,3 +199,26 @@ async def test_logs_page_filters(logged, db):
     await db.commit()
     html = (await logged.get("/admin/log?channel=activity&level=ERROR")).text
     assert "Errore di prova" in html
+
+
+async def test_field_actions_in_modifica(logged):
+    definition = {
+        "fields": [
+            {"id": "utente", "label": "Utente", "actions": ["attivazione", "modifica"]},
+            {"id": "piano", "label": "Piano"},
+        ],
+        "blocks": [
+            {"id": "b1", "type": "row", "field": "utente"},
+            {"id": "b2", "type": "row", "field": "piano"},
+        ],
+    }
+    response = await logged.post(
+        "/api/admin/servizi/anteprima",
+        json={
+            "service": {"name": "Prova operazioni", "kind": "standard", "definition": definition},
+            "values": {"utente": "mario", "piano": "Gold", "note": "Cambio password"},
+            "action": "modifica",
+        },
+    )
+    html = response.json()["html"]
+    assert "mario" in html and "Cambio password" in html and "Gold" not in html

@@ -305,6 +305,13 @@ class CompiledService:
             closing=ctx.rich(defn.closing, paragraphs=False) if defn.closing.strip() else "",
         )
 
+    def render_rows(self, values: dict[str, str], system: dict[str, str], field_ids: set[str]) -> list[str]:
+        """Solo le righe dei campi indicati, per le email di modifica e disdetta."""
+        defn = self.definition
+        ctx = Context(defn, values, system, visible_fields(defn.fields, values, system))
+        blocks = [b for b in defn.blocks if b.type == "row" and b.field in field_ids]
+        return [html for block in blocks if (html := render_block(block, ctx))]
+
     def _subject(self, ctx: Context) -> str:
         if self.subject_template is not None:
             return " ".join(self.subject_template.render(advanced_context(ctx)).split())

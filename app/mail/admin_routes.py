@@ -235,8 +235,12 @@ async def preview_service(request: Request, user: User = Depends(manage)):
         spec.id: data.values.get(spec.id, render_default(spec.default, system)) for spec in payload.definition.fields
     }
     if payload.kind == "standard" and data.action != "attivazione":
-        values = {"note": data.values.get("note", "")}
-    has_file = payload.definition.file_field is not None and data.action == "attivazione"
+        values = {
+            **{f.id: v for f in payload.definition.fields if data.action in f.actions and (v := values.get(f.id))},
+            "note": data.values.get("note", ""),
+        }
+    file_field = payload.definition.file_field
+    has_file = file_field is not None and (payload.kind != "standard" or data.action in file_field.actions)
     mail = compose(
         [Item(service, values)],
         action=data.action,

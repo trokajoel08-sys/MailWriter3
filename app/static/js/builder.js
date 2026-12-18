@@ -28,6 +28,7 @@ document.addEventListener("alpine:init", () => {
       min: null,
       options: [],
       show_if: null,
+      actions: ["attivazione"],
     };
   }
 
@@ -85,6 +86,7 @@ document.addEventListener("alpine:init", () => {
     dragList: "",
     dropIndex: -1,
     sim: { action: "attivazione", cliente: "", dominio: "", values: {} },
+    lastInput: "s-intro",
     previewSubject: "",
     previewStatus: "",
     previewErrors: [],
@@ -174,6 +176,47 @@ document.addEventListener("alpine:init", () => {
         .filter((s) => SIMPLE_SYSTEM.indexOf(s.key) !== -1)
         .forEach((s) => out.push({ key: "sys." + s.key, label: s.label, display: "{" + s.label + "}" }));
       return out;
+    },
+
+    // ------------------------------------------------------------------ operazioni del campo
+    hasAction(field, action) {
+      return (field.actions || []).indexOf(action) !== -1;
+    },
+
+    toggleAction(field, action) {
+      const on = !this.hasAction(field, action);
+      const next = this.actions.map((a) => a.key).filter((k) => (k === action ? on : this.hasAction(field, k)));
+      if (!next.length) {
+        window.MW.toast("Il dato deve comparire in almeno un'operazione", "warning");
+        return;
+      }
+      field.actions = next;
+      if (on && this.sim.action !== action && this.service.kind === "standard") this.sim.action = action;
+      this.markDirty();
+    },
+
+    actionsSummary(field) {
+      return this.actions.filter((a) => this.hasAction(field, a.key)).map((a) => a.label).join(", ");
+    },
+
+    // Ricorda l'ultima casella di testo usata, dove i pulsanti "Inserisci" scrivono il dato
+    rememberInput(el) {
+      this.lastInput = el.id;
+    },
+
+    lastInputLabel() {
+      return this.lastInput === "s-subject" ? "nell'oggetto" : "nella frase iniziale";
+    },
+
+    insertAt(display) {
+      const input = document.getElementById(this.lastInput) || document.getElementById("s-intro");
+      if (!input) return;
+      const start = input.selectionStart === null ? input.value.length : input.selectionStart;
+      const end = input.selectionEnd === null ? start : input.selectionEnd;
+      input.value = input.value.slice(0, start) + display + input.value.slice(end);
+      input.focus();
+      input.setSelectionRange(start + display.length, start + display.length);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
     },
 
     emailFields() {
@@ -755,7 +798,8 @@ document.addEventListener("alpine:init", () => {
     simFields() {
       const system = this.simSystem();
       const lookup = (ref) => (ref.indexOf("sys.") === 0 ? system[ref.slice(4)] : this.sim.values[ref]);
-      return this.fields.filter((f) => f.type !== "file" && this.conditionHolds(f.show_if, lookup));
+      const standard = this.service.kind === "standard";
+      return this.fields.filter((f) => f.type !== "file" && (!standard || this.hasAction(f, this.sim.action)) && this.conditionHolds(f.show_if, lookup));
     },
 
     simInputType(field) {
